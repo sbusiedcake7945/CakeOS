@@ -1,0 +1,44 @@
+project Cake_Kernel is
+   for Languages use ("Ada");
+   for Source_Dirs use ("src", "src/arch", "src/mm", "src/fs", "src/fs/fat",
+                        "src/fs/devfs", "src/userland", "src/fs/ext4");
+   for Object_Dir use "obj";
+
+   for Source_Files use
+     ("cake.ads",
+      "cake-debug.ads", "cake-debug.adb",
+      "cake-runtime.ads", "cake-runtime.adb",
+      "cake-arch.ads",
+      "cake-arch-cpu.ads", "cake-arch-cpu.adb",
+      "cake-arch-mmu.ads", "cake-arch-mmu.adb",
+      "cake-arch-gdt.ads", "cake-arch-gdt.adb",
+      "cake-arch-idt.ads", "cake-arch-idt.adb",
+      "cake-arch-exceptions.ads", "cake-arch-exceptions.adb",
+      "cake-arch-timer.ads", "cake-arch-timer.adb",
+      "cake-boot.ads", "cake-boot.adb",
+      "cake-mm.ads",
+      "cake-mm-physical.ads", "cake-mm-physical.adb",
+      "cake-sched.ads", "cake-sched.adb",
+      "cake-syscall.ads", "cake-syscall.adb",
+      "cake-exec.ads", "cake-exec.adb",
+      "cake-fs.ads", "cake-fs.adb",
+      "cake-fs-fat.ads", "cake-fs-fat.adb",
+      "cake-fs-devfs.ads", "cake-fs-devfs.adb",
+      "cake-userland.ads", "cake-userland-hello.ads",
+      "cake-user_blob.ads",
+      "cake-arch-ata.ads", "cake-arch-ata.adb", "cake-fs-ext4.ads", 
+      "cake-fs-ext4.adb", "cake-proc.ads", "cake-proc.adb",
+      "cake-crypto.ads", "cake-crypto.adb",
+      "cake-arch-vga.ads",
+      "cake-arch-vga.adb", "cake-arch-ps2.ads",
+      "cake-arch-ps2.adb");
+
+   package Compiler is
+      for Switches ("Ada") use
+         ("-O1", "-gnat2012", "-gnatwa", "-gnatec=../gnat.adc", "-gnatp",
+         "-mno-red-zone", "-mcmodel=kernel", "-mgeneral-regs-only",
+         "-mno-sse", "-mno-mmx", "-fno-stack-protector",
+         "-ffunction-sections", "-fdata-sections", "-fno-pie",
+         "-fno-strict-aliasing");
+   end Compiler;
+end Cake_Kernel;
