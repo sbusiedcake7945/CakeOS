@@ -66,6 +66,15 @@ elif command -v debugfs >/dev/null 2>&1; then
         debugfs -w -R "rm /bin/$b" ext4.img >/dev/null 2>&1 || true
         debugfs -w -R "write $f /bin/$b" ext4.img >/dev/null
     done
+    debugfs -w -R "mkdir /etc/init.d" ext4.img >/dev/null 2>&1 || true
+    debugfs -w -R "rm /etc/init.conf" ext4.img >/dev/null 2>&1 || true
+    debugfs -w -R "write $SYSROOT/etc/init.conf /etc/init.conf" ext4.img >/dev/null 2>&1 || true
+    for f in "$SYSROOT"/etc/init.d/*.srv; do
+        [ -e "$f" ] || continue
+        b=${f##*/}
+        debugfs -w -R "rm /etc/init.d/$b" ext4.img >/dev/null 2>&1 || true
+        debugfs -w -R "write $f /etc/init.d/$b" ext4.img >/dev/null
+    done
 else
     make_ext4
 fi

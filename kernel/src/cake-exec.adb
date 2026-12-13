@@ -73,20 +73,23 @@ package body Cake.Exec is
       H     : constant Hdr_A := As_Hdr (Blob);
       Src   : constant Buf_A := As_Buf (Blob);
       Total : Cake.U64;
+      Arena : Cake.U64;
       Root  : Cake.U64;
       Bad   : constant Image := (Ok => False, Entry_Point => 0, Sp => 0, Root => 0);
+      Bss_Area : constant Cake.U64 := 16 * Cake.Page_Size;
    begin
       if Len < 64 or else H.Magic /= 16#3130_4558_454B_4143# then
-         Debug.Line ("exec: magic hatali");
+         Debug.Line ("exec: magic error");
          return Bad;
       end if;
       if H.Image_Off + H.Image_Size > Len then
-         Debug.Line ("exec: image tasmasi");
+         Debug.Line ("exec: image overflow");
          return Bad;
       end if;
 
       Root := MMU.New_Space;
       Total := H.Image_Size + H.Bss_Size;
+      Arena := (Total + Cake.Page_Size - 1) and not (Cake.Page_Size - 1);
 
       if not Map_Run (Root, Base, Total) then
          return Bad;
@@ -101,9 +104,22 @@ package body Cake.Exec is
          end;
       end loop;
 
-      for I in Cake.U64 range H.Image_Size .. Total - 1 loop
+      for I in Cake.U64 range H.Image_Size .. Arena - 1 loop
          declare
             P : constant Cake.U64 := MMU.Translate (Root, Base + I);
+            D : constant Buf_A := As_Buf (System'To_Address (Cake.Direct_Map + P));
+         begin
+            D (0) := 0;
+         end;
+      end loop;
+
+      if not Map_Run (Root, Base + Arena, Bss_Area) then
+         return Bad;
+      end if;
+
+      for I in Cake.U64 range 0 .. Bss_Area - 1 loop
+         declare
+            P : constant Cake.U64 := MMU.Translate (Root, Base + Arena + I);
             D : constant Buf_A := As_Buf (System'To_Address (Cake.Direct_Map + P));
          begin
             D (0) := 0;

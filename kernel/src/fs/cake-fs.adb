@@ -5,7 +5,7 @@ with Cake.Debug;
 with Cake.FS.Fat;
 with Cake.FS.Devfs;
 with Cake.FS.Ext4;
-
+with Cake.FS.Tmpfs;
 
 package body Cake.FS is
    package Debug renames Cake.Debug;
@@ -145,42 +145,12 @@ package body Cake.FS is
       return Sysroot_Siz;
    end Sysroot_Size;
 
-   function Lookup_Cake (Base : Cake.U64; Name : String; S : out Stat) return Inode_Id is
-      Count : constant Cake.U64 := As_U64 (To_Addr (Base + 8)).all;
-      Eo    : Cake.U64;
-      Nm    : String (1 .. 56);
-      Hit   : Boolean;
-   begin
-      S := (Ino => No_Inode, Size => 0, Mode => 0, others => <>);
-      for I in Cake.U64 range 0 .. Count - 1 loop
-         Eo := 16 + I * 72;
-         for J in 1 .. 56 loop
-            Nm (J) := Character'Val (As_Byte (To_Addr (Base + Eo + Cake.U64 (J - 1))).all);
-         end loop;
-         Hit := True;
-         for J in 1 .. Name'Length loop
-            if Nm (J) /= Name (Name'First + J - 1) then
-               Hit := False;
-               exit;
-            end if;
-         end loop;
-         if Hit and then (Name'Length = 56 or else Nm (Name'Length + 1) = ASCII.NUL) then
-            S.Size := As_U64 (To_Addr (Base + Eo + 64)).all;
-            S.Mode := 1;
-            S.Ino := Add_Node (As_U64 (To_Addr (Base + Eo + 56)).all, S.Size);
-            return S.Ino;
-         end if;
-      end loop;
-      return No_Inode;
-   end Lookup_Cake;
-
    function Lookup (H : Fs_Handle; Name : String; S : out Stat) return Inode_Id is
    begin
       if Is_Dev_Path (Name) then
          return Devfs.Lookup (Name, S);
-      end if;
-      if H.Kind = Fs_Cake and then H.Ctx /= System.Null_Address then
-         return Lookup_Cake (To_U64 (H.Ctx), Name, S);
+      elsif Tmpfs.Is_Tmp_Path (Name) then
+         return Tmpfs.Lookup (Name, S);
       elsif H.Kind = Fs_Fat32 then
          return Fat.Lookup (Name, S);
       elsif H.Kind = Fs_Ext4 then
@@ -262,6 +232,9 @@ package body Cake.FS is
    begin
       if Is_Dev_Path (Path) then
          return False;
+      end if;
+      if Tmpfs.Is_Tmp_Path (Path) then
+         return Tmpfs.Delete (Path);
       end if;
       if H.Kind = Fs_Fat32 then
          return Fat.Delete (Path);

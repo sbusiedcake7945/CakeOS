@@ -1,7 +1,7 @@
 project Cake_Kernel is
    for Languages use ("Ada");
    for Source_Dirs use ("src", "src/arch", "src/mm", "src/fs", "src/fs/fat",
-                        "src/fs/devfs", "src/userland", "src/fs/ext4");
+                        "src/fs/devfs", "src/userland", "src/fs/ext4", "src/fs/tmpfs");
    for Object_Dir use "obj";
 
    for Source_Files use
@@ -31,7 +31,10 @@ project Cake_Kernel is
       "cake-crypto.ads", "cake-crypto.adb",
       "cake-arch-vga.ads",
       "cake-arch-vga.adb", "cake-arch-ps2.ads",
-      "cake-arch-ps2.adb");
+      "cake-arch-ps2.adb",
+      "cake-fs-tmpfs.adb", "cake-fs-tmpfs.ads",
+      "cake-drivers.ads",
+      "cake-drivers-vfb.ads", "cake-drivers-vfb.adb");
 
    package Compiler is
       for Switches ("Ada") use

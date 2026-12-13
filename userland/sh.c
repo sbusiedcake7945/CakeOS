@@ -14,36 +14,60 @@ static char hist[16][256];
 static int hist_n = 0;
 
 static void putstr(const char *s) { cake_write(1, s, cake_strlen(s)); }
+static void pch(char c){ char s[2]; s[0]=c; s[1]=0; putstr(s); }
 
 static void erase_line(int len)
 {
     for (int i = 0; i < len; i++) putstr("\b \b");
 }
 
-static long read_line(char *buf, long max)
+static void rl_paint(char *buf, long len, long cur, const char *prompt, long *shown)
 {
-    long len = 0;
+    long sh = *shown;
+    long occ = sh > len ? sh : len;
+    long i;
+    putstr("\r");
+    putstr(prompt);
+    cake_write(1, buf, len);
+    for (i = len; i < sh; i++) pch(' ');
+    for (i = 0; i < occ - cur; i++) putstr("\033[D");
+    *shown = len;
+}
+
+static long read_line(char *buf, long max, const char *prompt)
+{
+    long len = 0, cur = 0, shown = 0;
+    long nlen, ncur;
     int hidx = hist_n;
     char saved[256];
     long saved_len = 0;
+
+    putstr(prompt);
+
     for (;;) {
         unsigned char c;
         if (cake_read(0, &c, 1) != 1) continue;
+
+        nlen = len; ncur = cur;
+
         if (c == 13 || c == 10) {
+            rl_paint(buf, nlen, nlen, prompt, &shown);
             putstr("\n");
-            buf[len] = 0;
-            if (len > 0) {
-                for (long i = 0; i < len; i++) hist[hist_n % 16][i] = buf[i];
-                hist[hist_n % 16][len] = 0;
+            buf[nlen] = 0;
+            if (nlen > 0) {
+                for (long i = 0; i < nlen; i++) hist[hist_n % 16][i] = buf[i];
+                hist[hist_n % 16][nlen] = 0;
                 hist_n++;
             }
-            return len;
+            return nlen;
         }
+
         if (c == 8) {
-            if (len > 0) { len--; erase_line(1); }
-            continue;
-        }
-        if (c == 0x80 || c == 0x81) {
+            if (cur > 0) {
+                for (long i = cur; i < len; i++) buf[i - 1] = buf[i];
+                nlen = len - 1; ncur = cur - 1;
+            }
+        } else if (c == 0x80 || c == 0x81) {
             if (hidx == hist_n) {
                 saved_len = len;
                 for (long i = 0; i < len; i++) saved[i] = buf[i];
@@ -51,23 +75,31 @@ static long read_line(char *buf, long max)
             int nh = hidx;
             if (c == 0x80) { if (nh > 0 && nh > hist_n - 16) nh--; }
             else { if (nh < hist_n) nh++; }
-            if (nh == hidx) continue;
-            hidx = nh;
-            erase_line((int)len);
-            if (hidx == hist_n) {
-                len = saved_len;
-                for (long i = 0; i < len; i++) buf[i] = saved[i];
-            } else {
-                len = (long)cake_strlen(hist[hidx % 16]);
-                for (long i = 0; i < len; i++) buf[i] = hist[hidx % 16][i];
+            if (nh != hidx) {
+                hidx = nh;
+                if (hidx == hist_n) {
+                    nlen = saved_len;
+                    for (long i = 0; i < nlen; i++) buf[i] = saved[i];
+                } else {
+                    nlen = (long)cake_strlen(hist[hidx % 16]);
+                    for (long i = 0; i < nlen; i++) buf[i] = hist[hidx % 16][i];
+                }
+                ncur = nlen;
             }
-            cake_write(1, buf, len);
+        } else if (c == 0x82) {
+            if (cur > 0) ncur = cur - 1;
+        } else if (c == 0x83) {
+            if (cur < len) ncur = cur + 1;
+        } else if (c >= 32 && c < 127 && len < max - 1) {
+            for (long i = len; i > cur; i--) buf[i] = buf[i - 1];
+            buf[cur] = (char)c;
+            nlen = len + 1; ncur = cur + 1;
+        } else {
             continue;
         }
-        if (c >= 32 && c < 127 && len < max - 1) {
-            buf[len++] = (char)c;
-            cake_write(1, &c, 1);
-        }
+
+        rl_paint(buf, nlen, ncur, prompt, &shown);
+        len = nlen; cur = ncur;
     }
 }
 
@@ -178,11 +210,10 @@ static void run_cmd(struct cmd *c, int in_ov, int out_ov, int bg)
 
 int main(void)
 {
-    char line[256], spaced[512], cwd[96];
+    char line[256], spaced[512], cwd[96], pr[128];
     char *toks[64];
     struct cmd cmds[MAXCMDS];
 
-    cake_puts("cakeOS shell\n");
     cake_sys3(43, 1, 0, 0);
     cake_sys3(42, 0, 0, 0);
     sh_dup2(0, 13);
@@ -191,9 +222,10 @@ int main(void)
 
     for (;;) {
         cake_getcwd(cwd, 96);
-        cake_puts(cwd);
-        cake_puts(" % ");
-        long n = read_line(line, 255);
+        int pj = 0;
+        for (int ci = 0; cwd[ci] && pj < 120; ci++) pr[pj++] = cwd[ci];
+        pr[pj++] = ' '; pr[pj++] = '%'; pr[pj++] = ' '; pr[pj] = 0;
+        long n = read_line(line, 255, pr);
         if (n <= 0) continue;
         line[n] = 0;
         trim(line);

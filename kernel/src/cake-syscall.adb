@@ -274,6 +274,12 @@ package body Cake.Syscall is
       PS   : Cake.FS.Stat;
       PIno : Cake.FS.Inode_Id;
    begin
+      if Alen >= 4
+        and then Pth (Pth'First .. Pth'First + 3) = "/tmp"
+        and then (Alen = 4 or else Pth (Pth'First + 4) = '/')
+      then
+         return True;
+      end if;
       for I in reverse 1 .. Alen loop
          if Pth (I) = '/' then
             Last := I;
@@ -343,12 +349,15 @@ package body Cake.Syscall is
                                     declare
                                        Off : Cake.U64 := 0;
                                        P2  : Cake.U64;
+                                       Ch  : Character;
                                     begin
                                        while Off < F.Rdx loop
                                           P2 := MMU.Translate (CPU.Get_Cr3, F.Rsi + Off);
                                           exit when P2 = 0;
-                                          Serial_Put (Character'Val
-                                            (Natural (As_Byte (To_Addr (Cake.Direct_Map + P2)).all)));
+                                          Ch := Character'Val
+                                            (Natural (As_Byte (To_Addr (Cake.Direct_Map + P2)).all));
+                                          Serial_Put (Ch);
+                                          Debug.Con (Ch);
                                           Off := Off + 1;
                                        end loop;
                                        F.Rax := Off;
@@ -493,7 +502,7 @@ package body Cake.Syscall is
                                  Ch := 10;
                               end if;
                               if Ch = 10 then
-                                 Serial_Put (ASCII.LF);
+                                 Serial_Put (ASCII.LF); Debug.Con (ASCII.LF);
                                  P2 := MMU.Translate (CPU.Get_Cr3, Buf_A + Count);
                                  if P2 /= 0 then
                                     As_Byte (To_Addr (Cake.Direct_Map + P2)).all := Ch;
@@ -504,9 +513,9 @@ package body Cake.Syscall is
                                  if Count > 0 then
                                     Count := Count - 1;
                                     if Echo_Mode (Pslot) then
-                                       Serial_Put (ASCII.BS);
-                                       Serial_Put (' ');
-                                       Serial_Put (ASCII.BS);
+                                       Serial_Put (ASCII.BS); Debug.Con (ASCII.BS);
+                                       Serial_Put (' '); Debug.Con (' ');
+                                       Serial_Put (ASCII.BS); Debug.Con (ASCII.BS);
                                     end if;
                                  end if;
                               elsif Ch >= 32 and then Ch < 127 and then Count < Max_L then
@@ -515,7 +524,7 @@ package body Cake.Syscall is
                                     As_Byte (To_Addr (Cake.Direct_Map + P2)).all := Ch;
                                     Count := Count + 1;
                                     if Echo_Mode (Pslot) then
-                                       Serial_Put (Character'Val (Natural (Ch)));
+                                       Serial_Put (Character'Val (Natural (Ch))); Debug.Con (Character'Val (Natural (Ch)));
                                     end if;
                                  end if;
                               end if;
@@ -785,6 +794,7 @@ package body Cake.Syscall is
                            Cake.Proc.Set_State (Cur_Idx, Cake.Proc.P_Block);
                            F.Rax := 0;
                         end if;
+                        CPU.Cli;
                         SP := Cake.Proc.Schedule (F, SP);
                      end;
                   end;
@@ -946,14 +956,21 @@ package body Cake.Syscall is
                if New_Ino = Cake.FS.No_Inode then
                   F.Rax := Cake.U64'Last;
                else
-                  if Cake.FS.Chown (Sysroot_Fs, Pth (1 .. Alen),
-                                    Cake.Proc.Current_Uid, Cake.Proc.Current_Gid)
+                  if Alen >= 4
+                    and then Pth (Pth'First .. Pth'First + 3) = "/tmp"
+                    and then (Alen = 4 or else Pth (Pth'First + 4) = '/')
                   then
-                     null;
+                     F.Rax := 0;
+                  else
+                     if Cake.FS.Chown (Sysroot_Fs, Pth (1 .. Alen),
+                                       Cake.Proc.Current_Uid, Cake.Proc.Current_Gid)
+                     then
+                        null;
+                     end if;
+                     F.Rax := 0;
+                     Flush_Root;
                   end if;
-                  F.Rax := 0;
-                  Flush_Root;
-               end if;
+               end if;               
             end;
 
          when 14 =>
@@ -1152,6 +1169,7 @@ package body Cake.Syscall is
                      Cake.Proc.Set_Wake_Tick (Idx, Cake.Arch.Exceptions.Ticks + F.Rdi);
                      Cake.Proc.Set_State (Idx, Cake.Proc.P_Block);
                      F.Rax := 0;
+                     CPU.Cli;
                      SP := Cake.Proc.Schedule (F, SP);
                   end;
 
@@ -1166,6 +1184,7 @@ package body Cake.Syscall is
                         Cake.Proc.Set_Wait (Idx, Cake.U64'Last);
                         Cake.Proc.Set_State (Idx, Cake.Proc.P_Block);
                         F.Rax := 1;
+                        CPU.Cli;
                         SP := Cake.Proc.Schedule (F, SP);
                      end if;
                   end;
@@ -1327,7 +1346,7 @@ package body Cake.Syscall is
                               F.Rax := 0;
                               
                            when 44 =>
-                              Cake.Arch.VGA.Clear;
+                              Debug.Cls;
                               F.Rax := 0;
 
          when 33 =>
@@ -1420,6 +1439,7 @@ package body Cake.Syscall is
                            CPU.Hlt;
                         end loop;
                      end if;
+                     CPU.Cli;
                      SP := Cake.Proc.Schedule (F, SP);
                   end;
 

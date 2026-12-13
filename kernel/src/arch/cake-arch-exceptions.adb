@@ -78,6 +78,13 @@ package body Cake.Arch.Exceptions is
       Debug.Put (" rax=0x");
       Debug.Hex (F.Rax);
       Debug.Line ("");
+      Debug.Put ("  cs=0x");
+      Debug.Hex (F.Cs);
+      Debug.Put (" ss=0x");
+      Debug.Hex (F.Ss);
+      Debug.Put (" rsp=0x");
+      Debug.Hex (F.Rsp);
+      Debug.Line ("");
       CPU.Panic ("exception");
 
    end Dispatch;

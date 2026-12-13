@@ -2,6 +2,8 @@ with System.Machine_Code; use System.Machine_Code;
 with System.Storage_Elements; use System.Storage_Elements;
 with Interfaces; use Interfaces;
 with Ada.Unchecked_Conversion;
+with Cake.Arch.VGA;
+with Cake.Drivers.Vfb;
 
 package body Cake.Arch.CPU is
    LF : constant Character := ASCII.LF;
@@ -176,24 +178,17 @@ package body Cake.Arch.CPU is
    end Random_Seed;
 
    procedure Panic (Msg : String) is
-      type Vid is array (0 .. 1999) of U16;
-      type Vid_A is access all Vid;
-      for Vid_A'Storage_Size use 0;
-      function Cvt is new Ada.Unchecked_Conversion (System.Address, Vid_A);
-      S : constant Vid_A := Cvt (To_Address (16#B8000#));
    begin
       Cli;
-      for I in 0 .. 1999 loop
-         S (I) := 16#4F20#;
-      end loop;
       for I in Msg'Range loop
          while (Inb (16#3FD#) and 16#20#) = 0 loop
             null;
          end loop;
          Outb (16#3F8#, U8 (Character'Pos (Msg (I))));
-         if I - Msg'First < 80 then
-            S (I - Msg'First) :=
-              16#4F00# or U16 (Character'Pos (Msg (I)));
+         if Cake.Drivers.Vfb.Active then
+            Cake.Drivers.Vfb.Put (Msg (I));
+         else
+            Cake.Arch.VGA.Put (Msg (I));
          end if;
       end loop;
       while (Inb (16#3FD#) and 16#20#) = 0 loop
@@ -204,6 +199,8 @@ package body Cake.Arch.CPU is
          Hlt;
       end loop;
    end Panic;
+
+   
    procedure Cpuid (Leaf, Subleaf : U32; A, B, C, D : out U32) is
    begin
       A := Leaf;

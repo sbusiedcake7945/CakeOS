@@ -1,6 +1,7 @@
 with Interfaces; use Interfaces;
 with Cake.Arch.CPU;
 with Cake.Arch.VGA;
+with Cake.Drivers.Vfb;
 
 package body Cake.Debug is
    use Cake.Arch.CPU;
@@ -13,7 +14,9 @@ package body Cake.Debug is
          null;
       end loop;
       Outb (Com, C);
-      if C = 10 or else C = 13 or else C = 8 or else C = 9
+      if Cake.Drivers.Vfb.Active then
+         Cake.Drivers.Vfb.Put (Character'Val (Natural (C)));
+      elsif C = 10 or else C = 13 or else C = 8 or else C = 9
         or else (C >= 32 and then C < 127)
       then
          Cake.Arch.VGA.Put (Character'Val (Natural (C)));
@@ -56,6 +59,15 @@ package body Cake.Debug is
       end loop;
    end Hex;
 
+   procedure Con (C : Character) is
+   begin
+      if Cake.Drivers.Vfb.Active then
+         Cake.Drivers.Vfb.Put (C);
+      else
+         Cake.Arch.VGA.Put (C);
+      end if;
+   end Con;
+
    procedure Dec (V : Cake.U64) is
       B : String (1 .. 20) := (others => ' ');
       P : Natural := 20;
@@ -69,4 +81,12 @@ package body Cake.Debug is
       end loop;
       Put (B (P + 1 .. 20));
    end Dec;
+   procedure Cls is
+   begin
+      if Cake.Drivers.Vfb.Active then
+         Cake.Drivers.Vfb.Clear;
+      else
+         Cake.Arch.VGA.Clear;
+      end if;
+   end Cls;
 end Cake.Debug;

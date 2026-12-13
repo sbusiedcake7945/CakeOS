@@ -19,6 +19,7 @@ with Cake.Proc;
 with Cake.Crypto;
 with Cake.Arch.VGA;
 with Cake.Arch.PS2;
+with Cake.Drivers.Vfb;
 
 package body Cake.Boot is
    package CPU renames Cake.Arch.CPU;
@@ -34,18 +35,27 @@ package body Cake.Boot is
 
    LF : constant Character := ASCII.LF;
 
+   Hdr_Sum : constant U32 := 16#E852_50D6# + 48;
+
    type MB2_Header is record
       Magic    : U32;
       Arch     : U32;
       Length   : U32;
       Checksum : U32;
+      Fb_Type  : U16;
+      Fb_Flag  : U16;
+      Fb_Size  : U32;
+      Fb_W     : U32;
+      Fb_H     : U32;
+      Fb_D     : U32;
+      Fb_Pad   : U32;
       Tag_Type : U16;
       Tag_Flag : U16;
       Tag_Size : U32;
-   end record with Pack, Size => 192;
+   end record with Pack, Size => 384;
 
    Header : constant MB2_Header :=
-     (16#E852_50D6#, 0, 24, 16#17AD_AF12#, 0, 0, 8)
+     (16#E852_50D6#, 0, 48, 0 - Hdr_Sum, 5, 0, 24, 0, 0, 0, 0, 0, 0, 8)
      with Export => True, Convention => Assembler,
           External_Name => "cake_mb2_header", Linker_Section => ".mb2";
 
@@ -100,6 +110,46 @@ package body Cake.Boot is
       end loop;
       return 536870912;
    end Detect_Mem;
+
+   Fb_Addr  : U64 := 0;
+   Fb_Pitch : U64 := 0;
+   Fb_W     : U64 := 0;
+   Fb_H     : U64 := 0;
+   Fb_Bpp   : U8 := 0;
+   Fb_Ok    : Boolean := False;
+
+   procedure Find_Fb is
+      Info : constant U64 := U64 (MB2_Info);
+      Base : U64;
+      Last : U64;
+      P    : U64;
+      Tt   : U32;
+      Ts   : U32;
+   begin
+      if Info = 0 then
+         return;
+      end if;
+      Base := Direct_Map + Info;
+      Last := Base + U64 (As_U32 (To_Addr (Base)).all);
+      P := Base + 8;
+      while P + 8 <= Last loop
+         Tt := As_U32 (To_Addr (P)).all;
+         Ts := As_U32 (To_Addr (P + 4)).all;
+         exit when Tt = 0;
+         if Tt = 8 and then Ts >= 34 then
+            Fb_Addr := U64 (As_U32 (To_Addr (P + 8)).all)
+              or Shift_Left (U64 (As_U32 (To_Addr (P + 12)).all), 32);
+            Fb_Pitch := U64 (As_U32 (To_Addr (P + 16)).all);
+            Fb_W := U64 (As_U32 (To_Addr (P + 20)).all);
+            Fb_H := U64 (As_U32 (To_Addr (P + 24)).all);
+            Fb_Bpp := U8 (As_U32 (To_Addr (P + 28)).all and 16#FF#);
+            Fb_Ok := True;
+            exit;
+         end if;
+         P := P + U64 ((Ts + 7) and not 7);
+      end loop;
+   end Find_Fb;
+   
    Kernel_End_Sym : U8 with Import, Convention => Assembler,
      External_Name => "cake_kernel_end";
 
@@ -202,11 +252,11 @@ package body Cake.Boot is
            "movw %%ax, %%gs" & LF &
            "movq $0x23, %%rax" & LF &
            "pushq %%rax" & LF &
-           "movq $0x100004000, %%rax" & LF &
+           "movq $0x104000, %%rax" & LF &
            "pushq %%rax" & LF &
            "pushq $0x202" & LF &
            "pushq $0x1B" & LF &
-           "movq $0x100000000, %%rax" & LF &
+           "movq $0x100000, %%rax" & LF &
            "pushq %%rax" & LF &
            "iretq",
            Volatile => True);
@@ -261,6 +311,26 @@ package body Cake.Boot is
       Debug.Put ("cr3: ");
       Debug.Hex (CPU.Get_Cr3);
       Debug.Line ("");
+
+      Find_Fb;
+      if Fb_Ok then
+         declare
+            Page_Base : constant U64 := Fb_Addr and not 4095;
+            Pages     : constant U64 :=
+              ((Fb_Addr - Page_Base) + Fb_Pitch * Fb_H + 4095) / 4096;
+         begin
+            for I in U64 range 0 .. Pages - 1 loop
+               MMU.Map (CPU.Get_Cr3,
+                        Direct_Map + Page_Base + I * 4096,
+                        Page_Base + I * 4096,
+                        MMU.Kernel_RW);
+            end loop;
+            Cake.Drivers.Vfb.Init (Fb_Addr, Fb_Pitch, Fb_W, Fb_H, Fb_Bpp);
+         end;
+         if Cake.Drivers.Vfb.Active then
+            Debug.Line ("vfb: framebuffer active");
+         end if;
+      end if;
 
       Debug.Put ("alloc test: ");
       Debug.Hex (To_U64 (Physical.To_Virt (Physical.Alloc_One)));
