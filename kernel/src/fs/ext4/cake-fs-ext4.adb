@@ -13,10 +13,11 @@ package body Cake.FS.Ext4 is
 
    function To_Addr is new Ada.Unchecked_Conversion (Cake.U64, System.Address);
    function To_U64 is new Ada.Unchecked_Conversion (System.Address, Cake.U64);
+   function Ptr (A : Cake.U64) return Cake.U64;
 
    function Get8 (A : Cake.U64) return Cake.U64 is
    begin
-      return Cake.U64 (As_Byte (To_Addr (A)).all);
+      return Cake.U64 (As_Byte (To_Addr (Ptr (A))).all);
    end Get8;
 
    function Get16 (A : Cake.U64) return Cake.U64 is
@@ -35,7 +36,7 @@ package body Cake.FS.Ext4 is
    procedure Write8 (A : Cake.U64; V : Cake.U8) is
    begin
       Mark_Dirty (A);
-      As_Byte (To_Addr (A)).all := V;
+      As_Byte (To_Addr (Ptr (A))).all := V;
    end Write8;
 
    procedure Write16 (A : Cake.U64; V : Cake.U64) is
@@ -62,13 +63,77 @@ package body Cake.FS.Ext4 is
       Blocks_Count     : Cake.U64;
       Inodes_Count     : Cake.U64;
       Blocks_Per_Group : Cake.U64;
-      Size         : Cake.U64;
-      Block_Shift  : Cake.U64;
+      Size             : Cake.U64;
+      Block_Shift      : Cake.U64;
+      Desc_Size        : Cake.U64;
    end record;
 
    X : Ext4_Ctx;
 
-   Dirty : array (0 .. 16383) of Cake.U8 := (others => 0);
+   N_Slots : constant := 64;
+   No_Block : constant Cake.U64 := Cake.U64'Last;
+   type Slot_Buf_T is array (0 .. 4095) of Cake.U8;
+   Slot_Buf : array (0 .. N_Slots - 1) of Slot_Buf_T;
+   Slot_Blk : array (0 .. N_Slots - 1) of Cake.U64 := (others => No_Block);
+   Slot_Dirty : array (0 .. N_Slots - 1) of Boolean := (others => False);
+   Hand : Natural := 0;
+
+   function Slot_Mem (S : Natural) return Cake.U64 is
+   begin
+      return To_U64 (Slot_Buf (S) (0)'Address);
+   end Slot_Mem;
+
+   procedure Load_Block (S : Natural; Blk : Cake.U64) is
+      Byte_Off : constant Cake.U64 := Blk * X.Block_Size;
+   begin
+      Cake.Arch.ATA.Read_Sectors
+        (Cake.U32 (Byte_Off / 512), Cake.U8 (X.Block_Size / 512),
+         To_Addr (Slot_Mem (S)));
+      Slot_Blk (S) := Blk;
+      Slot_Dirty (S) := False;
+   end Load_Block;
+
+   procedure Evict (S : Natural) is
+      Byte_Off : Cake.U64;
+   begin
+      if Slot_Dirty (S) then
+         Byte_Off := Slot_Blk (S) * X.Block_Size;
+         Cake.Arch.ATA.Write_Sectors
+           (Cake.U32 (Byte_Off / 512), Cake.U8 (X.Block_Size / 512),
+            To_Addr (Slot_Mem (S)));
+         Slot_Dirty (S) := False;
+      end if;
+   end Evict;
+
+   function Slot_For (Blk : Cake.U64) return Natural is
+      S : Natural;
+   begin
+      for I in 0 .. N_Slots - 1 loop
+         if Slot_Blk (I) = Blk then
+            return I;
+         end if;
+      end loop;
+      S := Hand;
+      Hand := (Hand + 1) mod N_Slots;
+      Evict (S);
+      Load_Block (S, Blk);
+      return S;
+   end Slot_For;
+
+   function Ptr (A : Cake.U64) return Cake.U64 is
+      Off : Cake.U64;
+      Blk : Cake.U64;
+   begin
+      for S in 0 .. N_Slots - 1 loop
+         if A >= Slot_Mem (S) and then A < Slot_Mem (S) + 4096 then
+            return A;
+         end if;
+      end loop;
+      Off := A - X.Base;
+      Blk := Shift_Right (Off, Natural (X.Block_Shift));
+      return Slot_Mem (Slot_For (Blk)) +
+        (Off - Shift_Left (Blk, Natural (X.Block_Shift)));
+   end Ptr;
 
    procedure Mark_Dirty (A : Cake.U64) is
       Off : Cake.U64;
@@ -79,18 +144,15 @@ package body Cake.FS.Ext4 is
       end if;
       Off := A - X.Base;
       Blk := Shift_Right (Off, Natural (X.Block_Shift));
-      if Natural (Blk / 8) < Dirty'Length then
-         Dirty (Natural (Blk / 8)) :=
-           Dirty (Natural (Blk / 8)) or Shift_Left (Cake.U8 (1), Natural (Blk mod 8));
-      end if;
+      Slot_Dirty (Slot_For (Blk)) := True;
    end Mark_Dirty;
 
    function Blk_Addr (Blk : Cake.U64) return Cake.U64 is
    begin
-      return X.Base + Blk * X.Block_Size;
+      return Ptr (X.Base + Blk * X.Block_Size);
    end Blk_Addr;
 
-   function Mount (Data : System.Address; Size : Cake.U64) return Fs_Handle is
+function Mount (Data : System.Address; Size : Cake.U64) return Fs_Handle is
       Base  : constant Cake.U64 := To_U64 (Data);
       Sb    : Cake.U64;
       Logbs : Cake.U64;
@@ -99,19 +161,31 @@ package body Cake.FS.Ext4 is
          return (Kind => Fs_None, Ctx => System.Null_Address);
       end if;
       Sb := Base + 1024;
+      X.Base := Base;
+      X.Block_Size := 4096;
+      X.Block_Shift := 12;
       if Get16 (Sb + 16#38#) /= 16#EF53# then
-         Debug.Line ("ext4: magic yok");
+         Debug.Line ("ext4: no magic");
          return (Kind => Fs_None, Ctx => System.Null_Address);
       end if;
-      X.Base := Base;
       Logbs := Get32 (Sb + 16#18#);
       X.Block_Size := Shift_Left (Cake.U64 (1024), Natural (Logbs));
+      if X.Block_Size /= 4096 then
+         Debug.Line ("ext4: unsupported block size");
+         return (Kind => Fs_None, Ctx => System.Null_Address);
+      end if;
       X.Inodes_Per_Group := Get32 (Sb + 16#28#);
       X.Size := Size;
       X.Block_Shift := Logbs + 10;
-      Dirty := (others => 0);
+      Slot_Blk := (others => No_Block);
+      Slot_Dirty := (others => False);
+      Hand := 0;
       X.Inode_Size := Get16 (Sb + 16#58#);
       X.Gdt_Block := Get32 (Sb + 16#14#) + 1;
+      X.Desc_Size := Get16 (Sb + 16#FE#);
+      if X.Desc_Size = 0 then
+         X.Desc_Size := 32;
+      end if;
       X.Sb := Sb;
       X.Blocks_Count := Get32 (Sb + 16#04#);
       X.Inodes_Count := Get32 (Sb + 16#00#);
@@ -126,7 +200,7 @@ package body Cake.FS.Ext4 is
 
    function Gd_Addr (Group : Cake.U64) return Cake.U64 is
    begin
-      return Blk_Addr (X.Gdt_Block) + Group * 32;
+      return Blk_Addr (X.Gdt_Block) + Group * X.Desc_Size;
    end Gd_Addr;
 
    function Bitmap_Get (Bm : Cake.U64; Idx : Cake.U64) return Boolean is
@@ -237,8 +311,11 @@ package body Cake.FS.Ext4 is
       end if;
       Group := (Ino - 1) / X.Inodes_Per_Group;
       Index := (Ino - 1) mod X.Inodes_Per_Group;
-      Itab := Get32 (Blk_Addr (X.Gdt_Block) + Group * 32 + 8);
-      return Blk_Addr (Itab) + Index * X.Inode_Size;
+      Itab := Get32 (Blk_Addr (X.Gdt_Block) + Group * X.Desc_Size + 8);
+      if Itab = 0 or else Itab >= X.Blocks_Count then
+         return 0;
+      end if;
+      return X.Base + Itab * X.Block_Size + Index * X.Inode_Size;
    end Inode_Addr;
 
    function Map_Block (Iaddr : Cake.U64; Lblk : Cake.U64) return Cake.U64 is
@@ -349,6 +426,7 @@ package body Cake.FS.Ext4 is
       Iaddr   : Cake.U64;
       Size    : Cake.U64;
       Pos     : Cake.U64 := 0;
+      Pblk    : Cake.U64;
       Ent     : Cake.U64;
       Ino_Num : Cake.U64;
       Rec_Len : Cake.U64;
@@ -361,8 +439,8 @@ package body Cake.FS.Ext4 is
       end if;
       Size := Get32 (Iaddr + 4);
       while Pos < Size loop
-         Ent := Blk_Addr (Map_Block (Iaddr, Pos / X.Block_Size))
-                + (Pos mod X.Block_Size);
+         Pblk := Map_Block (Iaddr, Pos / X.Block_Size);
+         Ent := Blk_Addr (Pblk) + (Pos mod X.Block_Size);
          Ino_Num := Get32 (Ent);
          Rec_Len := Get16 (Ent + 4);
          Nlen := Get8 (Ent + 6);
@@ -936,36 +1014,29 @@ package body Cake.FS.Ext4 is
       Total := X.Blocks_Count * X.Block_Size;
       Free := Get32 (X.Sb + 16#0C#) * X.Block_Size;
    end Disk_Usage;
-   procedure Flush_Dirty is
-      B     : Cake.U64 := 0;
+procedure Flush_Dirty is
       Count : Cake.U64 := 0;
-      Mask  : Cake.U8;
    begin
-      if X.Blocks_Count = 0 then
-         return;
-      end if;
-      while B < X.Blocks_Count loop
-         Mask := Shift_Left (Cake.U8 (1), Natural (B mod 8));
-         if (Dirty (Natural (B / 8)) and Mask) /= 0 then
+      for S in 0 .. N_Slots - 1 loop
+         if Slot_Dirty (S) then
             declare
-               Byte_Off : constant Cake.U64 := B * X.Block_Size;
-               Sec      : constant Cake.U32 := Cake.U32 (Byte_Off / 512);
-               NSec     : constant Cake.U32 := Cake.U32 (X.Block_Size / 512);
+               Byte_Off : constant Cake.U64 := Slot_Blk (S) * X.Block_Size;
             begin
-               Cake.Arch.ATA.Write_Sectors (Sec, Cake.U8 (NSec),
-                                            To_Addr (X.Base + Byte_Off));
+               Cake.Arch.ATA.Write_Sectors
+                 (Cake.U32 (Byte_Off / 512), Cake.U8 (X.Block_Size / 512),
+                  To_Addr (Slot_Mem (S)));
             end;
-            Dirty (Natural (B / 8)) := Dirty (Natural (B / 8)) and not Mask;
+            Slot_Dirty (S) := False;
             Count := Count + 1;
          end if;
-         B := B + 1;
       end loop;
       if Count > 0 then
          Debug.Put ("flush: ");
          Debug.Dec (Count);
-         Debug.Line (" blok yazildi");
+         Debug.Line (" block writed");
       end if;
    end Flush_Dirty;
+   
    function Chown (Path : String; Uid, Gid : Cake.U32) return Boolean is
       S     : Cake.FS.Stat;
       Ino   : Cake.U64;

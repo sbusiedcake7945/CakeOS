@@ -339,39 +339,20 @@ package body Cake.Boot is
       if Cake.Arch.ATA.Present then
          declare
             Sectors : constant U32 := Cake.Arch.ATA.Identify_Sectors;
-            Pages   : constant U64 := U64 (Sectors) / 8;
-            Ord     : Natural := 0;
-            Done    : U32 := 0;
-            Chunk   : U32;
-            Ks      : U32;
-            Base    : U64;
-            Buf     : System.Address;
-            Dst     : System.Address;
+            Hf      : U32;
+            Hv      : System.Address;
          begin
             if Sectors = 0 then
                CPU.Panic ("boot: disk identify failed");
             end if;
-            while Shift_Left (U64 (1), Ord) < Pages loop
-               Ord := Ord + 1;
-            end loop;
-            Ks := Physical.Alloc (Ord);
-            if Ks = Physical.No_Frame then
-               CPU.Panic ("boot: no room for sysroot");
+            Hf := Physical.Alloc (0);
+            if Hf = Physical.No_Frame then
+               CPU.Panic ("boot: no page for sysroot head");
             end if;
-            Base := Physical.To_Phys (Ks);
-            Buf := To_Addr (Direct_Map + Base);
-            while Done < Sectors loop
-               if Sectors - Done < 255 then
-                  Chunk := Sectors - Done;
-               else
-                  Chunk := 255;
-               end if;
-               Dst := To_Addr (Direct_Map + Base + U64 (Done) * 512);
-               Cake.Arch.ATA.Read_Sectors (Done, U8 (Chunk), Dst);
-               Done := Done + Chunk;
-            end loop;
-            Cake.FS.Set_Sysroot (Buf, U64 (Sectors) * 512);
-            Debug.Put ("ata: sysroot loaded, sectors=");
+            Hv := To_Addr (Direct_Map + Physical.To_Phys (Hf));
+            Cake.Arch.ATA.Read_Sectors (0, 8, Hv);
+            Cake.FS.Set_Sysroot (Hv, U64 (Sectors) * 512);
+            Debug.Put ("ata: sysroot head loaded, sectors=");
             Debug.Dec (U64 (Sectors));
             Debug.Line ("");
          end;

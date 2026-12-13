@@ -57,7 +57,7 @@ package body Cake.Arch.MMU is
       PT : constant Cake.U64 := Descend (Root, V, 3, True);
    begin
       if PT = 0 then
-         CPU.Panic ("mmu: sayfa tablosu yok");
+         CPU.Panic ("mmu: page table not found");
       end if;
       T (PT) (Idx (V, 0)) := (P and 16#0000_FFFF_FFFF_F000#) or Flags;
       CPU.Invlpg (V);
@@ -99,7 +99,7 @@ package body Cake.Arch.MMU is
       for I in Cake.U64 range 0 .. 511 loop
          R (I) := 0;
       end loop;
-      R (0)   := T (Kernel_Root) (0) and not F_User;
+      R (0)   := T (Kernel_Root) (0);
       R (256) := T (Kernel_Root) (256);
       R (511) := T (Kernel_Root) (511);
       return Physical.To_Phys (F);
@@ -191,7 +191,7 @@ package body Cake.Arch.MMU is
       if FR = Physical.No_Frame or FA = Physical.No_Frame
         or FB = Physical.No_Frame or FD = Physical.No_Frame
       then
-         CPU.Panic ("mmu: kok tablo yok");
+         CPU.Panic ("mmu: root table not found");
       end if;
 
       Root := T (Physical.To_Phys (FR));
@@ -208,7 +208,7 @@ package body Cake.Arch.MMU is
 
       N := (Total_Ram + Cake.Huge_Size - 1) / Cake.Huge_Size;
       if N = 0 then
-         CPU.Panic ("mmu: ram yok");
+         CPU.Panic ("mmu: ram not found");
       end if;
       if N > 512 then
          N := 512;

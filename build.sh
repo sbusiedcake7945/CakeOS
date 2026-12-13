@@ -20,7 +20,7 @@ CFLAGS="-O2 -ffreestanding -fno-pie -fno-stack-protector -mcmodel=large \
 
 clang -c $CFLAGS -o "$USERLAND/obj/crt0.o" "$USERLAND/crt0.S"
 
-for prog in init sh cat echo pwd hello ls cakefetch mkdir touch rm edit ps tick kill free cp mv wc head tail uptime id chmod chown permtest whoami login uname clear; do
+for prog in init sh cat echo pwd hello ls cakefetch mkdir touch rm edit ps tick kill free cp mv wc head tail uptime id chmod chown permtest whoami login uname clear du; do
     clang -c $CFLAGS -o "$USERLAND/obj/$prog.o" "$USERLAND/$prog.c"
     ld -T "$USERLAND/user.ld" -nostdlib -o "$USERLAND/obj/$prog.elf" \
         "$USERLAND/obj/crt0.o" "$USERLAND/obj/$prog.o"
@@ -54,8 +54,11 @@ chmod 1777 "$SYSROOT/tmp"
 chown 1000:1000 "$SYSROOT/home/cake"
 chmod 755 "$SYSROOT/home/cake"
 make_ext4() {
-    dd if=/dev/zero of=ext4.img bs=1k count=8192 status=none
-    mke2fs -q -t ext4 -b 4096 -O ^has_journal,^metadata_csum,^dir_index -d "$SYSROOT" ext4.img
+    kb=$(du -sk "$SYSROOT" | cut -f1)
+    mb=$(( kb / 1024 + 2 ))
+    if [ "$mb" -lt 4 ]; then mb=4; fi
+    dd if=/dev/zero of=ext4.img bs=1M count=$mb status=none
+    mke2fs -q -t ext4 -b 4096 -O ^has_journal,^metadata_csum,^dir_index,^64bit -d "$SYSROOT" ext4.img
 }
 
 if [ ! -f ext4.img ]; then

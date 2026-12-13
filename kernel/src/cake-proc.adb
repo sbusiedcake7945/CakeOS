@@ -5,11 +5,13 @@ with Cake.MM.Physical;
 with Cake.Arch.MMU;
 with Cake.Arch.GDT;
 with Cake.Arch.CPU;
+with Cake.Debug;
 
 package body Cake.Proc is
    package Physical renames Cake.MM.Physical;
    package MMU renames Cake.Arch.MMU;
    package GDT renames Cake.Arch.GDT;
+   package Debug renames Cake.Debug;
 
    Stack_Order : constant := 2;
 
@@ -75,6 +77,17 @@ package body Cake.Proc is
                 Cs => 16#08#, Rflags => 16#202#,
                 Rsp => Top, Ss => 16#10#);
          As_Frame (To_Addr (Top - 176)).all := Fr;
+         declare
+            Chk : constant Frame_A := As_Frame (To_Addr (Top - 176));
+         begin
+            Debug.Put ("pu: top=0x");
+            Debug.Hex (Top);
+            Debug.Put (" rax=0x");
+            Debug.Hex (Chk.Rax);
+            Debug.Put (" cs=0x");
+            Debug.Hex (Chk.Cs);
+            Debug.Line ("");
+         end;
          Table (L).Pid := 0;
          Table (L).Parent := 0;
          Table (L).Cr3 := MMU.Kernel_Root_Phys;

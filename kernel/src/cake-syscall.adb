@@ -783,19 +783,19 @@ package body Cake.Syscall is
                            end;
                         end loop;
                         Img.Sp := (Arr_VA - 64) and not 15;
+                        CPU.Cli;
                         Cake.Proc.Prepare_User (Child_Idx, Img.Root,
                                                 Img.Entry_Point, Img.Sp,
                                                 U64 (Argc), Arr_VA);
-                        Cur_Idx := Cake.Proc.Current_Index;
-                        if Nr = 28 then
-                           F.Rax := Child_Pid;
-                        else
-                           Cake.Proc.Set_Wait (Cur_Idx, Child_Pid);
-                           Cake.Proc.Set_State (Cur_Idx, Cake.Proc.P_Block);
-                           F.Rax := 0;
-                        end if;
-                        CPU.Cli;
-                        SP := Cake.Proc.Schedule (F, SP);
+                           Cur_Idx := Cake.Proc.Current_Index;
+                           if Nr = 28 then
+                              F.Rax := Child_Pid;
+                           else
+                              Cake.Proc.Set_Wait (Cur_Idx, Child_Pid);
+                              Cake.Proc.Set_State (Cur_Idx, Cake.Proc.P_Block);
+                              F.Rax := 0;
+                           end if;
+                           SP := Cake.Proc.Schedule (F, SP);
                      end;
                   end;
                end;

@@ -10,4 +10,4 @@ qemu-system-x86_64 \
     -no-shutdown \
     -k en-us
 
-printf "\n\n" >> serial.log
+echo -e "\n\n" >> serial.log
