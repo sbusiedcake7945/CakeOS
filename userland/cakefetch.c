@@ -46,12 +46,15 @@ int main(void)
     secs = si.ticks / 100;
 
     cake_puts("\n");
+    cake_puts("\n");
+    cake_puts("\033[33m");
     cake_puts("        i   i   i\n");
     cake_puts("        |   |   |\n");
     cake_puts("      .-----------.\n");
     cake_puts("     |  ~~~~~~~~~  |\n");
     cake_puts("     |   cakeOS    |\n");
     cake_puts("     '-------------'\n");
+    cake_puts("\033[0m");
     cake_puts("\n");
     cake_puts("OS       -> cakeOS 0.1 x86_64\n");
     cake_puts("Host     -> QEMU x86_64\n");

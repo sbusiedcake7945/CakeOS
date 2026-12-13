@@ -25,8 +25,10 @@ package body Cake.Drivers.Vfb is
    Esc_St  : Natural := 0;
    Esc_P   : Natural := 0;
 
-   FG : constant Cake.U32 := 16#00CC_CCCC#;
-   BG : constant Cake.U32 := 16#0000_0000#;
+   FG : Cake.U32 := 16#00CC_CCCC#;
+   BG : Cake.U32 := 16#0000_0000#;
+   FG_Def : constant Cake.U32 := 16#00CC_CCCC#;
+   BG_Def : constant Cake.U32 := 16#0000_0000#;
    Scale  : constant Cake.U64 := 2;
    Cell_W : constant Cake.U64 := 8 * Scale;
    Cell_H : constant Cake.U64 := 8 * Scale;
@@ -128,6 +130,22 @@ package body Cake.Drivers.Vfb is
       (16#18#,16#18#,16#18#,0,16#18#,16#18#,16#18#,0),
       (7,16#0C#,16#0C#,16#38#,16#0C#,16#0C#,7,0),
       (16#6E#,16#3B#,0,0,0,0,0,0));
+
+
+   function SGR (N : Cake.U64) return Cake.U32 is
+   begin
+      case Natural (N) is
+         when 0 => return 16#0000_0000#;
+         when 1 => return 16#0000_00FF#;
+         when 2 => return 16#0000_FF00#;
+         when 3 => return 16#00FF_FF00#;
+         when 4 => return 16#00FF_0000#;
+         when 5 => return 16#00FF_00FF#;
+         when 6 => return 16#0000_FFFF#;
+         when 7 => return 16#00FF_FFFF#;
+         when others => return 16#00CC_CCCC#;
+      end case;
+   end SGR;
 
    procedure Plot (X, Y : Cake.U64; C : Cake.U32) is
       A : constant Cake.U64 := Base + Y * Pitch_V + X * Cake.U64 (Bpp_V) / 8;
@@ -251,13 +269,10 @@ procedure Glyph_At (Ch : Character; Gx, Gy : Cake.U64) is
             return;
          end if;
          Esc_St := 0;
-         if Esc_P = 0 then
-            Esc_P := 1;
-         end if;
          Erase_Cursor;
          case C is
             when 'A' =>
-               for I in 1 .. Esc_P loop
+               for I in 1 .. (if Esc_P = 0 then 1 else Esc_P) loop
                   if Cy > 0 then
                      Cy := Cy - 1;
                   end if;
@@ -287,6 +302,15 @@ procedure Glyph_At (Ch : Character; Gx, Gy : Cake.U64) is
                for X in Cx .. Cols - 1 loop
                   Glyph_At (' ', X * 16, Cy * 16);
                end loop;
+            when 'm' =>
+               if Esc_P = 0 or else Esc_P = 39 or else Esc_P = 49 then
+                  FG := FG_Def;
+                  BG := BG_Def;
+               elsif Esc_P >= 30 and then Esc_P <= 37 then
+                  FG := SGR (Cake.U64 (Esc_P) - 30);
+               elsif Esc_P >= 40 and then Esc_P <= 47 then
+                  BG := SGR (Cake.U64 (Esc_P) - 40);
+               end if;
             when others =>
                null;
          end case;
