@@ -36,6 +36,43 @@ static void trim(char *s)
     while (j > 0 && s[j-1] == ' ') s[--j] = 0;
 }
 
+static long read_file(const char *path, char *buf, unsigned long cap)
+{
+    int fd = cake_open(path, cake_strlen(path));
+    long n;
+    if (fd < 0) return -1;
+    n = cake_read(fd, buf, cap - 1);
+    cake_close(fd);
+    if (n < 0) return -1;
+    buf[n] = 0;
+    return n;
+}
+
+static void get_key(const char *buf, const char *key, char *out, unsigned long cap)
+{
+    unsigned long kl = cake_strlen(key), i = 0, o = 0;
+    out[0] = 0;
+    while (buf[i]) {
+        unsigned long s = i, e, v, k;
+        int match = 1;
+        while (buf[i] && buf[i] != '\n') i++;
+        e = i;
+        if (buf[i] == '\n') i++;
+        if (e - s <= kl || buf[s + kl] != '=') continue;
+        for (k = 0; k < kl; k++)
+            if (buf[s + k] != key[k]) { match = 0; break; }
+        if (!match) continue;
+        v = s + kl + 1;
+        if (v < e && buf[v] == '"') {
+            v++;
+            if (e > v && buf[e - 1] == '"') e--;
+        }
+        for (k = v; k < e && o < cap - 1; k++) out[o++] = buf[k];
+        out[o] = 0;
+        return;
+    }
+}
+
 int main(void)
 {
     struct sysinfo si;
@@ -44,6 +81,20 @@ int main(void)
     cake_sysinfo(&si);
     trim(si.brand);
     secs = si.ticks / 100;
+
+    char osr[256], os_name[96], host[64];
+    long hn;
+    os_name[0] = 0;
+    host[0] = 0;
+    if (read_file("/etc/os-release", osr, sizeof osr) > 0)
+        get_key(osr, "PRETTY_NAME", os_name, sizeof os_name);
+    hn = read_file("/etc/hostname", host, sizeof host);
+    if (hn > 0) {
+        while (hn > 0 && (host[hn-1] == '\n' || host[hn-1] == '\r' || host[hn-1] == ' '))
+            host[--hn] = 0;
+    } else {
+        host[0] = 0;
+    }
 
     cake_puts("\n");
     cake_puts("\n");
@@ -56,8 +107,12 @@ int main(void)
     cake_puts("     '-------------'\n");
     cake_puts("\033[0m");
     cake_puts("\n");
-    cake_puts("OS       -> cakeOS 0.1 x86_64\n");
-    cake_puts("Host     -> QEMU x86_64\n");
+    cake_puts("OS       -> ");
+    cake_puts(os_name[0] ? os_name : "CakeOS 0.1");
+    cake_puts("\n");
+    cake_puts("Host     -> ");
+    cake_puts(host[0] ? host : "cake");
+    cake_puts("\n");
     cake_puts("Kernel   -> cake (Ada)\n");
     cake_puts("Init     -> init.cx\n");
     cake_puts("Uptime   -> ");
