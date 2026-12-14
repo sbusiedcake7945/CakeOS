@@ -1,8 +1,11 @@
-with Cake.Sched;
+with Cake.Proc;
 with Cake.Sync;
 with Cake.Arch.MMU;
+with Interfaces; use Interfaces;
+with Ada.Unchecked_Conversion;
 
 package body Cake.Evdev is
+   package MMU renames Cake.Arch.MMU;
 
    type Event is record
       Sec   : U64;
@@ -16,11 +19,11 @@ package body Cake.Evdev is
 
    type Dev is record
       Q     : Queue;
-      Head  : Natural := 0;
-      Tail  : Natural := 0;
-      Count : Natural := 0;
-      Grab  : Boolean := False;
-      Name  : String (1 .. 24) := (others => ASCII.NUL);
+      Head  : Natural;
+      Tail  : Natural;
+      Count : Natural;
+      Grab  : Boolean;
+      Name  : String (1 .. 24);
    end record;
 
    D : array (0 .. Max_Devices - 1) of Dev;
@@ -55,7 +58,7 @@ package body Cake.Evdev is
       D (Dev).Tail := (D (Dev).Tail + 1) mod Queue_Depth;
       D (Dev).Count := D (Dev).Count + 1;
       Sync.Release (L);
-      Sched.Wakeup_On (16#4556_0000# + U64 (Dev));
+      Cake.Proc.Wake_Chan (16#4556_0000# + U64 (Dev));
    end Push;
 
    function Read (Dev : Natural; Out_Buf : U64; N : Natural) return Integer is
@@ -88,7 +91,7 @@ package body Cake.Evdev is
          end loop;
          Sync.Release (L);
          exit when Got > 0;
-         Sched.Sleep_On (16#4556_0000# + U64 (Dev));
+         Cake.Proc.Sleep_Chan (16#4556_0000# + U64 (Dev));
       end loop;
       return Integer (Got * 24);
    end Read;

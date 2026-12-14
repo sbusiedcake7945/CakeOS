@@ -18,6 +18,8 @@ package Cake.Proc is
       Exit_Code   : Cake.U64;
       Wait_Pid    : Cake.U64;
       Wake_Tick   : Cake.U64;
+      Wait_Chan   : Cake.U64;
+      Woken       : Boolean;
       Name        : Proc_Name;
       Uid         : Cake.U32;
       Gid         : Cake.U32;
@@ -45,6 +47,8 @@ package Cake.Proc is
    function Schedule (F : access Cake.Arch.Exceptions.Frame;
                       SP : Cake.U64) return Cake.U64;
    procedure Set_Wake_Tick (Idx : Integer; T : Cake.U64);
+   procedure Sleep_Chan (Chan : Cake.U64);
+   procedure Wake_Chan (Chan : Cake.U64);
    function Child_Count (Pid : Cake.U64) return Cake.U64;
    function Reap (Pid : Cake.U64) return Cake.U64;
    procedure Set_Name (Idx : Integer; Name : String);

@@ -12,6 +12,7 @@ package body Cake.Proc is
    package MMU renames Cake.Arch.MMU;
    package GDT renames Cake.Arch.GDT;
    package Debug renames Cake.Debug;
+   package CPU renames Cake.Arch.CPU;
 
    Stack_Order : constant := 2;
 
@@ -46,6 +47,8 @@ package body Cake.Proc is
       Table (I).Exit_Code := 0;
       Table (I).Wait_Pid := 0;
       Table (I).Wake_Tick := 0;
+      Table (I).Wait_Chan := 0;
+      Table (I).Woken := False;
       Table (I).Name := (others => ' ');
       Table (I).Uid := 0;
       Table (I).Gid := 0;
@@ -77,17 +80,6 @@ package body Cake.Proc is
                 Cs => 16#08#, Rflags => 16#202#,
                 Rsp => Top, Ss => 16#10#);
          As_Frame (To_Addr (Top - 176)).all := Fr;
-         declare
-            Chk : constant Frame_A := As_Frame (To_Addr (Top - 176));
-         begin
-            Debug.Put ("pu: top=0x");
-            Debug.Hex (Top);
-            Debug.Put (" rax=0x");
-            Debug.Hex (Chk.Rax);
-            Debug.Put (" cs=0x");
-            Debug.Hex (Chk.Cs);
-            Debug.Line ("");
-         end;
          Table (L).Pid := 0;
          Table (L).Parent := 0;
          Table (L).Cr3 := MMU.Kernel_Root_Phys;
@@ -419,4 +411,29 @@ package body Cake.Proc is
       end if;
       return 0;
    end Current_Gid;
+   procedure Sleep_Chan (Chan : Cake.U64) is
+      C : constant Integer := Cur;
+   begin
+      if C < 0 or else C >= Max_Procs then
+         return;
+      end if;
+      Table (C).Wait_Chan := Chan;
+      Table (C).Woken := False;
+      Table (C).St := P_Block;
+      CPU.Sti;
+      while not Table (C).Woken loop
+         CPU.Hlt;
+      end loop;
+      Table (C).Wait_Chan := 0;
+   end Sleep_Chan;
+
+   procedure Wake_Chan (Chan : Cake.U64) is
+   begin
+      for I in 0 .. Max_Procs - 1 loop
+         if Table (I).St = P_Block and then Table (I).Wait_Chan = Chan then
+            Table (I).Woken := True;
+            Table (I).St := P_Ready;
+         end if;
+      end loop;
+   end Wake_Chan;
 end Cake.Proc;

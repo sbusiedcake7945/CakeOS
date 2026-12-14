@@ -19,6 +19,7 @@ with Cake.Proc;
 with Cake.Crypto;
 with Cake.Arch.VGA;
 with Cake.Arch.PS2;
+with Cake.Evdev;
 with Cake.Drivers.Vfb;
 
 package body Cake.Boot is
@@ -367,6 +368,7 @@ package body Cake.Boot is
       Debug.Line ("pic remap + pit 100hz");
       -- Debug.Line ("pit off (test)");
       Cake.Arch.PS2.Init;
+      Cake.Evdev.Init;
       declare
          Ks2 : constant U32 := Physical.Alloc (3);
       begin

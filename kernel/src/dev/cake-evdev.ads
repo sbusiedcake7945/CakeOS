@@ -1,16 +1,23 @@
 with Cake; use Cake;
-with Cake.Syscall;
+with Interfaces; use Interfaces;
 
 package Cake.Evdev is
-   use Cake.Syscall;
 
-   EV_Version : constant U32 := IOC (2, 16#45#, 16#01#, 4);
-   EV_Id      : constant U32 := IOC (2, 16#45#, 16#02#, 8);
-   EV_Grab    : constant U32 := IOC (1, 16#45#, 16#90#, 4);
-   EV_Revoke  : constant U32 := IOC (1, 16#45#, 16#91#, 4);
+   EV_Version : constant U32 :=
+     (2 * 2**30) or (16#45# * 2**8) or 16#01# or (4 * 2**16);
+   EV_Id : constant U32 :=
+     (2 * 2**30) or (16#45# * 2**8) or 16#02# or (8 * 2**16);
+   EV_Grab : constant U32 :=
+     (1 * 2**30) or (16#45# * 2**8) or 16#90# or (4 * 2**16);
+   EV_Revoke : constant U32 :=
+     (1 * 2**30) or (16#45# * 2**8) or 16#91# or (4 * 2**16);
 
-   function EV_Name (L : U32) return U32 is (IOC (2, 16#45#, 16#06#, L));
-   function EV_Bit (E : U32; L : U32) return U32 is (IOC (2, 16#45#, 16#20# + E, L));
+   function EV_Name (L : U32) return U32 is
+     (U32 (2 * 2**30) or U32 (16#45# * 2**8) or U32 (16#06#)
+      or (L * U32 (2**16)));
+   function EV_Bit (E : U32; L : U32) return U32 is
+     (U32 (2 * 2**30) or U32 (16#45# * 2**8) or (U32 (16#20#) + E)
+      or (L * U32 (2**16)));
 
    Ev_Syn : constant := 0;
    Ev_Key : constant := 1;

@@ -3,6 +3,7 @@ with Interfaces; use Interfaces;
 with Ada.Unchecked_Conversion;
 with Cake.Arch.CPU;
 with Cake.Arch.ATA;
+with Cake.Evdev;
 
 package body Cake.FS.Devfs is
    package CPU renames Cake.Arch.CPU;
@@ -17,20 +18,23 @@ package body Cake.FS.Devfs is
    Dev_Tag  : constant Cake.U64 := 3 * 2 ** 56;
    Ino_Mask : constant Cake.U64 := 16#00FF_FFFF_FFFF_FFFF#;
 
-   type Dev_Kind is (D_Null, D_Zero, D_Console, D_Random, D_Disk);
+   type Dev_Kind is (D_Null, D_Zero, D_Console, D_Random, D_Disk, D_Input);
 
    type Dev_Rec is record
       Name : String (1 .. 12);
       Nlen : Natural;
       Kind : Dev_Kind;
+      Dev  : Natural;
    end record;
 
-   Devs : constant array (1 .. 5) of Dev_Rec :=
-     (("null        ", 4, D_Null),
-      ("zero        ", 4, D_Zero),
-      ("console     ", 7, D_Console),
-      ("random      ", 6, D_Random),
-      ("sysroot.img ", 11, D_Disk));
+   Devs : constant array (1 .. 7) of Dev_Rec :=
+     (("null        ", 4, D_Null, 0),
+      ("zero        ", 4, D_Zero, 0),
+      ("console     ", 7, D_Console, 0),
+      ("random      ", 6, D_Random, 0),
+      ("sysroot.img ", 11, D_Disk, 0),
+      ("input0      ", 6, D_Input, 0),
+      ("input1      ", 6, D_Input, 1));
 
    Rng : Cake.U64 := 88172645463325252;
 
@@ -71,9 +75,10 @@ package body Cake.FS.Devfs is
          end if;
          I := I + 1;
       end loop;
-      for K in 1 .. 5 loop
+      for K in 1 .. 7 loop
          if Devs (K).Nlen = Nl and then Devs (K).Name (1 .. Nl) = Nm (1 .. Nl) then
             S.Mode := 3;
+            S.Perm := 16#666#;
             if Devs (K).Kind = D_Disk then
                S.Size := Cake.FS.Sysroot_Size;
             else
@@ -93,7 +98,7 @@ package body Cake.FS.Devfs is
       Dst : constant Cake.U64 := To_U64 (Buffer);
       N   : Cake.U64;
    begin
-      if I = 0 or else I > 5 then
+      if I = 0 or else I > 7 then
          return (Ok => False, Len => 0);
       end if;
       case Devs (I).Kind is
@@ -140,6 +145,16 @@ package body Cake.FS.Devfs is
                end loop;
                return (Ok => True, Len => Done);
             end;
+            when D_Input =>
+               declare
+                  R : constant Integer :=
+                    Cake.Evdev.Read (Devs (I).Dev, Dst, Natural (Max));
+               begin
+                  if R < 0 then
+                     return (Ok => False, Len => 0);
+                  end if;
+                  return (Ok => True, Len => Cake.U64 (R));
+               end;
       end case;
    end Read;
 
@@ -150,7 +165,7 @@ package body Cake.FS.Devfs is
       Src : constant Cake.U64 := To_U64 (Buffer);
       B   : Cake.U8;
    begin
-      if I = 0 or else I > 5 then
+      if I = 0 or else I > 7 then
          return (Ok => False, Len => 0);
       end if;
       case Devs (I).Kind is
@@ -195,7 +210,7 @@ package body Cake.FS.Devfs is
    is
       K : Natural;
    begin
-      if Node_Idx (Dir_Ino) /= 0 or else Idx >= 5 then
+      if Node_Idx (Dir_Ino) /= 0 or else Idx >= 7 then
          return False;
       end if;
       K := Idx + 1;

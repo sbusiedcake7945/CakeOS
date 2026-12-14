@@ -4,6 +4,7 @@ with Ada.Unchecked_Conversion;
 with Cake.Arch.CPU;
 with Cake.Arch.IDT;
 with Cake.Debug;
+with Cake.Evdev;
 
 package body Cake.Arch.PS2 is
    package CPU renames Cake.Arch.CPU;
@@ -149,6 +150,8 @@ package body Cake.Arch.PS2 is
       elsif (Sc and 16#80#) /= 0 then
             Ext := False;
             Key_Down (Natural (Sc and 16#7F#)) := False;
+            Cake.Evdev.Push (0, U16 (Cake.Evdev.Ev_Key),
+                             U16 (Sc and 16#7F#), 0);
       elsif Ext then
             Ext := False;
             case Sc is
@@ -171,6 +174,7 @@ package body Cake.Arch.PS2 is
             if Shift_Down then
                C := Shift_Char (C);
             end if;
+            Cake.Evdev.Push (0, U16 (Cake.Evdev.Ev_Key), U16 (Sc), 1);
             Push (C);
          end if;
       end if;

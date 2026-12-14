@@ -1,16 +1,19 @@
 with Interfaces; use Interfaces;
+with System;
 with System.Machine_Code; use System.Machine_Code;
 with Cake.Arch.CPU;
 
 package body Cake.Sync is
 
-   function Fetch_Add (P : access U32) return U32 is
+   package CPU renames Cake.Arch.CPU;
+
+   function Fetch_Add (A : System.Address) return U32 is
       R : U32 := 1;
    begin
       System.Machine_Code.Asm
         ("lock xaddl %0, (%1)",
          Outputs  => U32'Asm_Output ("+r", R),
-         Inputs   => System.Address'Asm_Input ("r", P.all'Address),
+         Inputs   => System.Address'Asm_Input ("r", A),
          Volatile => True, Clobber => "memory");
       return R;
    end Fetch_Add;
@@ -19,7 +22,7 @@ package body Cake.Sync is
       My : U32;
    begin
       L.Flags := CPU.Irq_Save;
-      My := Fetch_Add (L.Ticket'Unchecked_Access);
+      My := Fetch_Add (L.Ticket'Address);
       while L.Serving /= My loop
          CPU.Relax;
       end loop;
