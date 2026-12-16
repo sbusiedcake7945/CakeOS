@@ -5,6 +5,7 @@ with Cake.Arch.CPU;
 with Cake.Arch.IDT;
 with Cake.Debug;
 with Cake.Evdev;
+with Cake.Proc;
 
 package body Cake.Arch.PS2 is
    package CPU renames Cake.Arch.CPU;
@@ -37,6 +38,7 @@ package body Cake.Arch.PS2 is
       if Next /= Tail then
          Buf (Head) := C;
          Head := Next;
+         Cake.Proc.Wake_Chan (Kbd_Chan);
       end if;
    end Push;
 

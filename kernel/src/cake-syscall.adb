@@ -484,6 +484,7 @@ package body Cake.Syscall is
                               loop
                                  Cake.Arch.PS2.Pump;
                                  exit when Cake.Arch.PS2.Pop (Ch);
+                                 Cake.Proc.Sleep_Chan (Cake.Arch.PS2.Kbd_Chan);
                               end loop;
                               P2 := MMU.Translate (CPU.Get_Cr3, Buf_A);
                               if P2 /= 0 then
@@ -497,6 +498,7 @@ package body Cake.Syscall is
                               loop
                                  Cake.Arch.PS2.Pump;
                                  exit when Cake.Arch.PS2.Pop (Ch);
+                                 Cake.Proc.Sleep_Chan (Cake.Arch.PS2.Kbd_Chan);
                               end loop;
                               if Ch = 13 then
                                  Ch := 10;
