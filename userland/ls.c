@@ -37,13 +37,29 @@ int main(int argc, char **argv)
         if (r >= 0) dir = (unsigned long)r;
     }
 
+    char names[128][20];
+    unsigned long nl[128];
+    unsigned long cnt = 0, maxw = 0;
     for (unsigned long i = 0; ; i++) {
         r = cake_readdir(dir, i, &e);
         if (r <= 0) break;
-        if (e.nlen == 0) continue;
-        cake_write(1, e.name, e.nlen);
-        if (e.flags & 1) cake_puts("/");
-        cake_puts("\n");
+        if (e.nlen == 0 || cnt >= 128) continue;
+        unsigned long L = e.nlen + ((e.flags & 1) ? 1 : 0);
+        if (L > 19) L = 19;
+        for (unsigned long k = 0; k < e.nlen && k < 19; k++)
+            names[cnt][k] = e.name[k];
+        if ((e.flags & 1) && e.nlen < 19) names[cnt][e.nlen] = '/';
+        nl[cnt] = L;
+        if (L > maxw) maxw = L;
+        cnt++;
+    }
+    unsigned long colw = maxw + 2;
+    unsigned long cols = 80 / colw;
+    if (cols < 1) cols = 1;
+    for (unsigned long i = 0; i < cnt; i++) {
+        cake_write(1, names[i], nl[i]);
+        if ((i + 1) % cols == 0 || i + 1 == cnt) cake_puts("\n");
+        else for (unsigned long p = nl[i]; p < colw; p++) cake_puts(" ");
     }
     return 0;
 }

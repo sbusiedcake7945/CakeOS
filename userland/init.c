@@ -183,9 +183,9 @@ static void run_service(const char *name, int depth)
             char *cmd = trim(l + 4);
             char *chain[CHAIN_MAX];
             int cn, ok = 1;
-            put("init: service "); put(name); put(": "); put(cmd); put("\n");
             cn = split_chain(cmd, chain, CHAIN_MAX);
             for (k = 0; k < cn && ok; k++) {
+            	put("\e[32m[OK] \e[0m"); put(name); put("\n");
                 int rc = run_one(chain[k]);
                 if (rc != 0) {
                     ok = 0;
@@ -197,7 +197,6 @@ static void run_service(const char *name, int depth)
             continue;
         }
     }
-    put("init: service ok: "); put(name); put("\n");
 }
 
 static int streq(const char *a, const char *b)

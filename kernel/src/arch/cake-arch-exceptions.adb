@@ -7,6 +7,7 @@ with Ada.Unchecked_Conversion;
 with Cake.Arch.CPU;
 with Cake.Debug;
 with Cake.Arch.PS2;
+with Cake.Drivers.Vfb;
 
 package body Cake.Arch.Exceptions is
    package CPU renames Cake.Arch.CPU;
@@ -36,6 +37,7 @@ package body Cake.Arch.Exceptions is
 
       if V = 32 then
          Tick_Count := Tick_Count + 1;
+         Cake.Drivers.Vfb.Blink_Tick;
          CPU.Outb (16#20#, 16#20#);
          return Cake.Proc.Schedule (F, SP);
       end if;

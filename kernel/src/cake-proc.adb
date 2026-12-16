@@ -99,7 +99,7 @@ package body Cake.Proc is
             Clear (I);
             Table (I).Pid := Next_Pid;
             Table (I).Parent := Parent;
-            Table (I).St := P_Ready;
+            Table (I).St := P_Block;
             Table (I).Cr3 := Cr3;
             Next_Pid := Next_Pid + 1;
             return Table (I).Pid;
@@ -228,6 +228,7 @@ package body Cake.Proc is
              Rsp => User_Sp, Ss => 16#23#);
       As_Frame (To_Addr (Top - 176)).all := Fr;
       Table (Idx).K_SP := Top - 176;
+      Table (Idx).St := P_Ready;
       Table (Idx).Has_Frame := True;
       Table (Idx).St := P_Ready;
    end Prepare_User;

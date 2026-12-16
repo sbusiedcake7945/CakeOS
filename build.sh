@@ -20,7 +20,7 @@ CFLAGS="-O2 -ffreestanding -fno-pie -fno-stack-protector -mcmodel=large \
 
 clang -c $CFLAGS -o "$USERLAND/obj/crt0.o" "$USERLAND/crt0.S"
 
-for prog in init sh cat echo pwd hello ls cakefetch mkdir touch rm edit ps tick kill free cp mv wc head tail uptime id chmod chown permtest whoami login uname clear du; do
+for prog in init sh cat echo pwd hello ls cakefetch mkdir touch rm edit ps tick kill free cp mv wc head tail uptime id chmod chown permtest whoami login uname clear du evtest; do
     clang -c $CFLAGS -o "$USERLAND/obj/$prog.o" "$USERLAND/$prog.c"
     ld -T "$USERLAND/user.ld" -nostdlib -o "$USERLAND/obj/$prog.elf" \
         "$USERLAND/obj/crt0.o" "$USERLAND/obj/$prog.o"

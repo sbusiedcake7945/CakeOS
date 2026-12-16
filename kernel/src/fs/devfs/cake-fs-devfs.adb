@@ -4,6 +4,7 @@ with Ada.Unchecked_Conversion;
 with Cake.Arch.CPU;
 with Cake.Arch.ATA;
 with Cake.Evdev;
+with Cake.Debug;
 
 package body Cake.FS.Devfs is
    package CPU renames Cake.Arch.CPU;
@@ -81,6 +82,8 @@ package body Cake.FS.Devfs is
             S.Perm := 16#666#;
             if Devs (K).Kind = D_Disk then
                S.Size := Cake.FS.Sysroot_Size;
+            elsif Devs (K).Kind = D_Input then
+               S.Size := 4096;
             else
                S.Size := 0;
             end if;

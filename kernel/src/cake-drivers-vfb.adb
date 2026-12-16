@@ -27,6 +27,8 @@ package body Cake.Drivers.Vfb is
 
    FG : Cake.U32 := 16#00CC_CCCC#;
    BG : Cake.U32 := 16#0000_0000#;
+   Blink_On  : Boolean := True;
+   Blink_Cnt : Natural := 0;
    FG_Def : constant Cake.U32 := 16#00CC_CCCC#;
    BG_Def : constant Cake.U32 := 16#0000_0000#;
    Scale  : constant Cake.U64 := 2;
@@ -132,18 +134,27 @@ package body Cake.Drivers.Vfb is
       (16#6E#,16#3B#,0,0,0,0,0,0));
 
 
-   function SGR (N : Cake.U64) return Cake.U32 is
+   function Pack (C : RGB) return Cake.U32 is
+     (Shift_Left (Cake.U32 (C.R), 16) or Shift_Left (Cake.U32 (C.G), 8)
+      or Cake.U32 (C.B));
+
+   procedure Plot_RGB (X, Y : Cake.U64; C : RGB) is
+   begin
+      Plot (X, Y, Pack (C));
+   end Plot_RGB;
+
+   function SGR (N : Cake.U64) return RGB is
    begin
       case Natural (N) is
-         when 0 => return 16#0000_0000#;
-         when 1 => return 16#0000_00FF#;
-         when 2 => return 16#0000_FF00#;
-         when 3 => return 16#00FF_FF00#;
-         when 4 => return 16#00FF_0000#;
-         when 5 => return 16#00FF_00FF#;
-         when 6 => return 16#0000_FFFF#;
-         when 7 => return 16#00FF_FFFF#;
-         when others => return 16#00CC_CCCC#;
+         when 0 => return (0, 0, 0);
+         when 1 => return (255, 0, 0);
+         when 2 => return (0, 255, 0);
+         when 3 => return (255, 255, 0);
+         when 4 => return (0, 0, 255);
+         when 5 => return (255, 0, 255);
+         when 6 => return (0, 255, 255);
+         when 7 => return (255, 255, 255);
+         when others => return (204, 204, 204);
       end case;
    end SGR;
 
@@ -195,6 +206,7 @@ procedure Glyph_At (Ch : Character; Gx, Gy : Cake.U64) is
 
    procedure Erase_Cursor is
    begin
+         Blink_On := False;
       for Q in Cake.U64 range 0 .. Cell_W - 1 loop
          Plot (Cx * Cell_W + Q, Cy * Cell_H + Cell_H - 1, BG);
          Plot (Cx * Cell_W + Q, Cy * Cell_H + Cell_H - 2, BG);
@@ -203,11 +215,31 @@ procedure Glyph_At (Ch : Character; Gx, Gy : Cake.U64) is
 
    procedure Draw_Cursor is
    begin
+      Blink_On := True;
+      Blink_Cnt := 0;
       for Q in Cake.U64 range 0 .. Cell_W - 1 loop
          Plot (Cx * Cell_W + Q, Cy * Cell_H + Cell_H - 1, FG);
          Plot (Cx * Cell_W + Q, Cy * Cell_H + Cell_H - 2, FG);
       end loop;
    end Draw_Cursor;
+
+   
+   procedure Blink_Tick is
+   begin
+      if not Ok then
+         return;
+      end if;
+      Blink_Cnt := Blink_Cnt + 1;
+      if Blink_Cnt < 50 then
+         return;
+      end if;
+      Blink_Cnt := 0;
+      if Blink_On then
+         Erase_Cursor;
+      else
+         Draw_Cursor;
+      end if;
+   end Blink_Tick;
 
    procedure Scroll is
       Ch : constant Cake.U64 := 8;
@@ -278,19 +310,19 @@ procedure Glyph_At (Ch : Character; Gx, Gy : Cake.U64) is
                   end if;
                end loop;
             when 'B' =>
-               for I in 1 .. Esc_P loop
+               for I in 1 .. (if Esc_P = 0 then 1 else Esc_P) loop
                   if Cy < Rows - 1 then
                      Cy := Cy + 1;
                   end if;
                end loop;
             when 'C' =>
-               for I in 1 .. Esc_P loop
+               for I in 1 .. (if Esc_P = 0 then 1 else Esc_P) loop
                   if Cx < Cols - 1 then
                      Cx := Cx + 1;
                   end if;
                end loop;
             when 'D' =>
-               for I in 1 .. Esc_P loop
+               for I in 1 .. (if Esc_P = 0 then 1 else Esc_P) loop
                   if Cx > 0 then
                      Cx := Cx - 1;
                   end if;
@@ -307,9 +339,9 @@ procedure Glyph_At (Ch : Character; Gx, Gy : Cake.U64) is
                   FG := FG_Def;
                   BG := BG_Def;
                elsif Esc_P >= 30 and then Esc_P <= 37 then
-                  FG := SGR (Cake.U64 (Esc_P) - 30);
+                  FG := Pack (SGR (Cake.U64 (Esc_P) - 30));
                elsif Esc_P >= 40 and then Esc_P <= 47 then
-                  BG := SGR (Cake.U64 (Esc_P) - 40);
+                  BG := Pack (SGR (Cake.U64 (Esc_P) - 40));
                end if;
             when others =>
                null;

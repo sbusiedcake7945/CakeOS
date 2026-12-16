@@ -42,6 +42,7 @@ static unsigned long walk(int depth)
         if (e.nlen == 2 && e.name[0] == '.' && e.name[1] == '.') continue;
         {
             int old = plen;
+            unsigned long base = total;
             if (plen > 1) path[plen++] = '/';
             for (unsigned long k = 0; k < e.nlen && plen < 250; k++) path[plen++] = e.name[k];
             path[plen] = 0;
@@ -51,7 +52,7 @@ static unsigned long walk(int depth)
                 total += e.size;
             }
             if (depth == 0) {
-                putnum((total + 1023) / 1024);
+                putnum((total - base + 1023) / 1024);
                 cake_puts(" KiB ");
                 cake_puts(path);
                 cake_puts("\n");

@@ -3,9 +3,15 @@ with Cake.Sync;
 with Cake.Arch.MMU;
 with Interfaces; use Interfaces;
 with Ada.Unchecked_Conversion;
+with Cake.Debug;
+with system;
 
 package body Cake.Evdev is
    package MMU renames Cake.Arch.MMU;
+   type Byte_A is access all Cake.U8;
+   for Byte_A'Storage_Size use 0;
+   function As_Byte is new Ada.Unchecked_Conversion (System.Address, Byte_A);
+   function To_Addr is new Ada.Unchecked_Conversion (Cake.U64, System.Address);
 
    type Event is record
       Sec   : U64;
@@ -80,11 +86,10 @@ package body Cake.Evdev is
                Raw : Bytes (0 .. 23);
                for Raw'Address use E'Address;
             begin
-               if not MMU.Copy_To_User (Out_Buf + U64 (Got) * 24,
-                                        Raw'Address, 24)
-               then
-                  return -14;
-               end if;
+               for K in Cake.U64 range 0 .. 23 loop
+                  As_Byte (To_Addr (Out_Buf + U64 (Got) * 24 + K)).all :=
+                    Raw (Natural (K));
+               end loop;
             end;
             Got := Got + 1;
             Sync.Acquire (L);

@@ -165,6 +165,16 @@ package body Cake.Arch.PS2 is
                      Key_Down (16#50#) := True;
                      Push (16#81#);
                   end if;
+               when 16#4B# =>
+                  if not Key_Down (16#4B#) then
+                     Key_Down (16#4B#) := True;
+                     Push (16#82#);
+                  end if;
+               when 16#4D# =>
+                  if not Key_Down (16#4D#) then
+                     Key_Down (16#4D#) := True;
+                     Push (16#83#);
+                  end if;
                when others => null;
             end case;
       else
