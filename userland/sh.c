@@ -46,7 +46,9 @@ static long read_line(char *buf, long max, const char *prompt)
 
     for (;;) {
         unsigned char c;
-        if (cake_read(0, &c, 1) != 1) continue;
+        long rr = cake_read(0, &c, 1);
+        if (rr == 0) return -1;
+        if (rr != 1) continue;
 
         nlen = len; ncur = cur;
 
@@ -226,7 +228,8 @@ int main(void)
         for (int ci = 0; cwd[ci] && pj < 120; ci++) pr[pj++] = cwd[ci];
         pr[pj++] = ' '; pr[pj++] = '%'; pr[pj++] = ' '; pr[pj] = 0;
         long n = read_line(line, 255, pr);
-        if (n <= 0) continue;
+        if (n < 0) break;
+        if (n == 0) continue;
         line[n] = 0;
         trim(line);
         if (!line[0]) continue;

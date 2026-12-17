@@ -6,6 +6,7 @@ with Cake.Arch.IDT;
 with Cake.Debug;
 with Cake.Evdev;
 with Cake.Proc;
+with Cake.Arch.Exceptions;
 
 package body Cake.Arch.PS2 is
    package CPU renames Cake.Arch.CPU;
@@ -16,12 +17,13 @@ package body Cake.Arch.PS2 is
 
    Buf_Size : constant := 256;
    Buf      : array (0 .. Buf_Size - 1) of Cake.U8;
-   Head     : Natural := 0;
-   Tail     : Natural := 0;
+   Head     : Natural := 0 with Volatile;
+   Tail     : Natural := 0 with Volatile;
    Shift_Down : Boolean := False;
    Ext : Boolean := False;
    Key_Down : array (0 .. 255) of Boolean := (others => False);
-   
+   Last_Make : array (0 .. 127) of Cake.U64 := (others => 0);
+
    function Pop (C : out Cake.U8) return Boolean is
    begin
       if Head = Tail then
@@ -48,6 +50,7 @@ package body Cake.Arch.PS2 is
          when 16#1C# => return 10;
          when 16#0E# => return 8;
          when 16#39# => return 32;
+         when 16#01# => return 27;
          when 16#02# => return Character'Pos ('1');
          when 16#03# => return Character'Pos ('2');
          when 16#04# => return Character'Pos ('3');
@@ -180,15 +183,27 @@ package body Cake.Arch.PS2 is
                when others => null;
             end case;
       else
-         C := Map_Sc (Sc);
-         if C /= 0 and then not Key_Down (Natural (Sc)) then
+         declare
+            Now    : constant Cake.U64 := Cake.Arch.Exceptions.Ticks;
+            Is_Rep : constant Boolean :=
+              Last_Make (Natural (Sc)) /= 0
+              and then (Now - Last_Make (Natural (Sc))) < 20;
+         begin
+            Last_Make (Natural (Sc)) := Now;
             Key_Down (Natural (Sc)) := True;
-            if Shift_Down then
-               C := Shift_Char (C);
+            if Is_Rep then
+               Cake.Evdev.Push (0, U16 (Cake.Evdev.Ev_Key), U16 (Sc), 2);
+            else
+               Cake.Evdev.Push (0, U16 (Cake.Evdev.Ev_Key), U16 (Sc), 1);
+               C := Map_Sc (Sc);
+               if C /= 0 then
+                  if Shift_Down then
+                     C := Shift_Char (C);
+                  end if;
+                  Push (C);
+               end if;
             end if;
-            Cake.Evdev.Push (0, U16 (Cake.Evdev.Ev_Key), U16 (Sc), 1);
-            Push (C);
-         end if;
+         end;
       end if;
    end Pump;
 

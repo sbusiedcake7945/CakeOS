@@ -161,6 +161,9 @@ package body Cake.Drivers.Vfb is
    procedure Plot (X, Y : Cake.U64; C : Cake.U32) is
       A : constant Cake.U64 := Base + Y * Pitch_V + X * Cake.U64 (Bpp_V) / 8;
    begin
+      if Y >= H_V or else X >= W_V then
+         return;
+      end if;
       if Bpp_V = 32 then
          As_U32 (To_Addr (A)).all := C;
       else
@@ -242,15 +245,25 @@ procedure Glyph_At (Ch : Character; Gx, Gy : Cake.U64) is
    end Blink_Tick;
 
    procedure Scroll is
-      Ch : constant Cake.U64 := 8;
-      Y  : Cake.U64 := 0;
-      X  : Cake.U64;
+      Ch        : constant Cake.U64 := Cell_H;
+      Bpp_Bytes : constant Cake.U64 := Cake.U64 (Bpp_V) / 8;
+      Y         : Cake.U64 := 0;
+      X         : Cake.U64;
+      A1        : Cake.U64;
+      A2        : Cake.U64;
    begin
       while Y + Ch < H_V loop
          X := 0;
          while X < W_V loop
-            As_U32 (To_Addr (Base + Y * Pitch_V + X * 4)).all :=
-              As_U32 (To_Addr (Base + (Y + Ch) * Pitch_V + X * 4)).all;
+            A1 := Base + Y * Pitch_V + X * Bpp_Bytes;
+            A2 := Base + (Y + Ch) * Pitch_V + X * Bpp_Bytes;
+            if Bpp_V = 32 then
+               As_U32 (To_Addr (A1)).all := As_U32 (To_Addr (A2)).all;
+            else
+               As_Byte (To_Addr (A1)).all     := As_Byte (To_Addr (A2)).all;
+               As_Byte (To_Addr (A1 + 1)).all := As_Byte (To_Addr (A2 + 1)).all;
+               As_Byte (To_Addr (A1 + 2)).all := As_Byte (To_Addr (A2 + 2)).all;
+            end if;
             X := X + 1;
          end loop;
          Y := Y + 1;
@@ -263,7 +276,6 @@ procedure Glyph_At (Ch : Character; Gx, Gy : Cake.U64) is
          end loop;
          Y := Y + 1;
       end loop;
-      Draw_Cursor;
    end Scroll;
    
    procedure Clear is

@@ -482,7 +482,6 @@ package body Cake.Syscall is
                         begin
                            if Raw_Mode (Pslot) then
                               loop
-                                 Cake.Arch.PS2.Pump;
                                  exit when Cake.Arch.PS2.Pop (Ch);
                                  Cake.Proc.Sleep_Chan (Cake.Arch.PS2.Kbd_Chan);
                               end loop;
@@ -496,7 +495,6 @@ package body Cake.Syscall is
                            end if;
                            loop
                               loop
-                                 Cake.Arch.PS2.Pump;
                                  exit when Cake.Arch.PS2.Pop (Ch);
                                  Cake.Proc.Sleep_Chan (Cake.Arch.PS2.Kbd_Chan);
                               end loop;
@@ -511,6 +509,11 @@ package body Cake.Syscall is
                                     Count := Count + 1;
                                  end if;
                                  exit;
+                              elsif Ch = 4 then
+                                 if Count = 0 then
+                                    F.Rax := 0;
+                                    return;
+                                 end if;
                               elsif Ch = 8 then
                                  if Count > 0 then
                                     Count := Count - 1;
