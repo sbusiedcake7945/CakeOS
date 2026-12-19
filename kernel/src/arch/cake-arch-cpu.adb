@@ -61,10 +61,12 @@ package body Cake.Arch.CPU is
            Volatile => True);
    end Outb;
 
-   procedure Outw (Port : U16; V : U16) is
+procedure Outw (Port : Cake.U16; V : Cake.U16) is
+      use System.Machine_Code;
    begin
-      Asm ("outw %%ax, %%dx",
-           Inputs => (U16'Asm_Input ("a", V), U16'Asm_Input ("d", Port)),
+      Asm ("outw %0, %1",
+           Inputs => (Cake.U16'Asm_Input ("a", V),
+                      Cake.U16'Asm_Input ("Nd", Port)),
            Volatile => True);
    end Outw;
 

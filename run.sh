@@ -6,8 +6,6 @@ qemu-system-x86_64 \
     -serial file:serial.log \
     -monitor unix:/tmp/qemu-mon,server,nowait \
     -m 512M \
-    -no-reboot \
-    -no-shutdown \
     -k en-us
 
 echo -e "\n\n" >> serial.log

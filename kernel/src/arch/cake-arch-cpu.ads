@@ -14,7 +14,7 @@ package Cake.Arch.CPU is
    function  Inw  (Port : U16) return U16;
    function  Inl  (Port : U16) return U32;
    procedure Outb (Port : U16; V : U8);
-   procedure Outw (Port : U16; V : U16);
+   procedure Outw (Port : Cake.U16; V : Cake.U16);
    procedure Outl (Port : U16; V : U32);
 
    function  RdMSR (Index : U32) return U64;

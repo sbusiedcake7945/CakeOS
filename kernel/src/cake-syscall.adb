@@ -481,6 +481,28 @@ package body Cake.Syscall is
                end loop;
                F.Rax := FB_Map_VA;
             end;
+
+            when 66 =>
+               if Cake.Proc.Current_Uid /= 0 then
+                  F.Rax := U64'Last;
+                  return;
+               end if;
+               Flush_Root;
+               CPU.Outb (16#64#, 16#FE#);
+               loop
+                  CPU.Hlt;
+               end loop;
+
+            when 67 =>
+               if Cake.Proc.Current_Uid /= 0 then
+                  F.Rax := U64'Last;
+                  return;
+               end if;
+               Flush_Root;
+               CPU.Outw (16#604#, 16#2000#);
+               loop
+                  CPU.Hlt;
+               end loop;
             
          when 16 =>
             declare
