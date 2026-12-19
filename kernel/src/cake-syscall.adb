@@ -1422,7 +1422,34 @@ package body Cake.Syscall is
                end loop;
                F.Rax := Cake.U64 (C.Len);
             end;
-
+         when 63 =>
+            declare
+               Buf_A : constant Cake.U64 := F.Rdi;
+               procedure Field (Off : Cake.U64; S : String) is
+                  P2 : Cake.U64;
+                  B  : Cake.U8;
+               begin
+                  for K in 0 .. 64 loop
+                     if K < S'Length then
+                        B := Character'Pos (S (S'First + K));
+                     else
+                        B := 0;
+                     end if;
+                     P2 := MMU.Translate (CPU.Get_Cr3, Buf_A + Off + Cake.U64 (K));
+                     if P2 /= 0 then
+                        As_Byte (To_Addr (Cake.Direct_Map + P2)).all := B;
+                     end if;
+                  end loop;
+               end Field;
+            begin
+               Field (0, "cakeOS");
+               Field (65, "cake");
+               Field (130, "0.1");
+               Field (195, "cakeOS 0.1");
+               Field (260, "x86_64");
+               Field (325, "");
+               F.Rax := 0;
+            end;
          when 60 =>
                   declare
                      Has_File : Boolean := False;
