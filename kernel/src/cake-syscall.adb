@@ -1,3 +1,5 @@
+with Cake.FS.Devfs;
+with Cake.Drivers.Vfb;
 with System.Machine_Code;
 with System;
 with Interfaces; use Interfaces;
@@ -455,10 +457,77 @@ package body Cake.Syscall is
                   F.Rax := Cake.U64'Last;
                   return;
                end if;
-               Fds (Pslot) (Fd_I) := (Kind => Fd_File, Ino => Ino, Pos => 0,
-                              Size => S.Size, Pipe => -1, Wr => False,
-                              Dirty => False);
+               if Ino = Cake.FS.Devfs.Tty_Ino then
+                  Fds (Pslot) (Fd_I) := (Kind => Fd_Console,
+                                 Ino => Cake.FS.No_Inode, Pos => 0, Size => 0,
+                                 Pipe => -1, Wr => False, Dirty => False);
+               else
+                  Fds (Pslot) (Fd_I) := (Kind => Fd_File, Ino => Ino, Pos => 0,
+                                 Size => S.Size, Pipe => -1, Wr => False,
+                                 Dirty => False);
+               end if;
                F.Rax := Cake.U64 (Fd_I);
+            end;
+         when 16 =>
+            declare
+               Fd_I : constant Integer := Integer (F.Rdi);
+               Cmd  : constant Cake.U64 := F.Rsi;
+               Arg  : constant Cake.U64 := F.Rdx;
+               procedure W16 (Off : Cake.U64; V : Cake.U64) is
+                  Q : Cake.U64;
+               begin
+                  for K in 0 .. 1 loop
+                     Q := MMU.Translate (CPU.Get_Cr3, Arg + Off + Cake.U64 (K));
+                     if Q /= 0 then
+                        As_Byte (To_Addr (Cake.Direct_Map + Q)).all :=
+                          Cake.U8 (Shift_Right (V, Natural (K) * 8) and 16#FF#);
+                     end if;
+                  end loop;
+               end W16;
+               procedure W32 (Off : Cake.U64; V : Cake.U64) is
+                  Q : Cake.U64;
+               begin
+                  for K in 0 .. 3 loop
+                     Q := MMU.Translate (CPU.Get_Cr3, Arg + Off + Cake.U64 (K));
+                     if Q /= 0 then
+                        As_Byte (To_Addr (Cake.Direct_Map + Q)).all :=
+                          Cake.U8 (Shift_Right (V, Natural (K) * 8) and 16#FF#);
+                     end if;
+                  end loop;
+               end W32;
+            begin
+               if Fd_I < 0 or else Fd_I > 15
+                 or else Fds (Pslot) (Fd_I).Kind = Fd_Free
+               then
+                  F.Rax := U64'Last;
+                  return;
+               end if;
+               case Fds (Pslot) (Fd_I).Kind is
+                  when Fd_Console =>
+                     if Cmd = 16#5413# then
+                        W16 (0, Cake.Drivers.Vfb.Row_Count);
+                        W16 (2, Cake.Drivers.Vfb.Col_Count);
+                        W16 (4, 0);
+                        W16 (6, 0);
+                        F.Rax := 0;
+                     else
+                        F.Rax := U64'Last;
+                     end if;
+                  when Fd_File =>
+                     if Cake.FS.Devfs.Is_Fb (Fds (Pslot) (Fd_I).Ino)
+                       and then Cmd = 16#4600#
+                     then
+                        W32 (0, Cake.Drivers.Vfb.Width);
+                        W32 (4, Cake.Drivers.Vfb.Height);
+                        W32 (8, Cake.U64 (Cake.Drivers.Vfb.Bpp));
+                        W32 (12, Cake.Drivers.Vfb.Pitch);
+                        F.Rax := 0;
+                     else
+                        F.Rax := U64'Last;
+                     end if;
+                  when others =>
+                     F.Rax := U64'Last;
+               end case;
             end;
 
          when Sys_Read =>

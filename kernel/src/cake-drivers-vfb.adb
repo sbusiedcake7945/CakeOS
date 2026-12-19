@@ -8,6 +8,7 @@ package body Cake.Drivers.Vfb is
    for U32_A'Storage_Size use 0;
    function As_U32 is new Ada.Unchecked_Conversion (System.Address, U32_A);
    function To_Addr is new Ada.Unchecked_Conversion (Cake.U64, System.Address);
+   function To_U64 is new Ada.Unchecked_Conversion (System.Address, Cake.U64);
    type U8_A is access all Cake.U8;
    for U8_A'Storage_Size use 0;
    function As_Byte is new Ada.Unchecked_Conversion (System.Address, U8_A);
@@ -425,5 +426,46 @@ procedure Glyph_At (Ch : Character; Gx, Gy : Cake.U64) is
       end loop;
       Draw_Cursor;
    end Init;
+   function Width return Cake.U64 is (W_V);
+   function Height return Cake.U64 is (H_V);
+   function Pitch return Cake.U64 is (Pitch_V);
+   function Bpp return Cake.U8 is (Bpp_V);
+   function Row_Count return Cake.U64 is (Rows);
+   function Col_Count return Cake.U64 is (Cols);
 
+   function Read_Raw (Offset : Cake.U64; Buffer : System.Address;
+                      Max : Cake.U64) return Cake.U64
+   is
+      Total : constant Cake.U64 := H_V * Pitch_V;
+      Dst   : constant Cake.U64 := To_U64 (Buffer);
+      N     : Cake.U64;
+   begin
+      if not Ok or else Offset >= Total then
+         return 0;
+      end if;
+      N := Cake.U64'Min (Max, Total - Offset);
+      for K in 0 .. N - 1 loop
+         As_Byte (To_Addr (Dst + K)).all :=
+           As_Byte (To_Addr (Base + Offset + K)).all;
+      end loop;
+      return N;
+   end Read_Raw;
+
+   function Write_Raw (Offset : Cake.U64; Buffer : System.Address;
+                       Len : Cake.U64) return Cake.U64
+   is
+      Total : constant Cake.U64 := H_V * Pitch_V;
+      Src   : constant Cake.U64 := To_U64 (Buffer);
+      N     : Cake.U64;
+   begin
+      if not Ok or else Offset >= Total then
+         return 0;
+      end if;
+      N := Cake.U64'Min (Len, Total - Offset);
+      for K in 0 .. N - 1 loop
+         As_Byte (To_Addr (Base + Offset + K)).all :=
+           As_Byte (To_Addr (Src + K)).all;
+      end loop;
+      return N;
+   end Write_Raw;
 end Cake.Drivers.Vfb;

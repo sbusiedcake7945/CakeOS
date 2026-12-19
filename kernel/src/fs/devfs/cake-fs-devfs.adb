@@ -5,7 +5,7 @@ with Cake.Arch.CPU;
 with Cake.Arch.ATA;
 with Cake.Evdev;
 with Cake.Debug;
-
+with Cake.Drivers.Vfb;
 package body Cake.FS.Devfs is
    package CPU renames Cake.Arch.CPU;
 
@@ -19,7 +19,8 @@ package body Cake.FS.Devfs is
    Dev_Tag  : constant Cake.U64 := 3 * 2 ** 56;
    Ino_Mask : constant Cake.U64 := 16#00FF_FFFF_FFFF_FFFF#;
 
-   type Dev_Kind is (D_Null, D_Zero, D_Console, D_Random, D_Disk, D_Input);
+   type Dev_Kind is (D_Null, D_Zero, D_Console, D_Random, D_Disk, D_Input,
+                     D_Fb, D_Tty);
 
    type Dev_Rec is record
       Name : String (1 .. 12);
@@ -28,14 +29,16 @@ package body Cake.FS.Devfs is
       Dev  : Natural;
    end record;
 
-   Devs : constant array (1 .. 7) of Dev_Rec :=
+   Devs : constant array (1 .. 9) of Dev_Rec :=
      (("null        ", 4, D_Null, 0),
       ("zero        ", 4, D_Zero, 0),
       ("console     ", 7, D_Console, 0),
       ("random      ", 6, D_Random, 0),
       ("sysroot.img ", 11, D_Disk, 0),
       ("input0      ", 6, D_Input, 0),
-      ("input1      ", 6, D_Input, 1));
+      ("input1      ", 6, D_Input, 1),
+      ("fb0         ", 3, D_Fb, 0),
+      ("tty         ", 3, D_Tty, 0));
 
    Rng : Cake.U64 := 88172645463325252;
 
@@ -76,12 +79,13 @@ package body Cake.FS.Devfs is
          end if;
          I := I + 1;
       end loop;
-      for K in 1 .. 7 loop
+      for K in 1 .. 9 loop
          if Devs (K).Nlen = Nl and then Devs (K).Name (1 .. Nl) = Nm (1 .. Nl) then
             S.Mode := 3;
             S.Perm := 16#666#;
             if Devs (K).Kind = D_Disk then
                S.Size := Cake.FS.Sysroot_Size;
+            elsif Devs (K).Kind = D_Fb then S.Size := Cake.Drivers.Vfb.Height * Cake.Drivers.Vfb.Pitch;
             elsif Devs (K).Kind = D_Input then
                S.Size := 4096;
             else
@@ -101,7 +105,7 @@ package body Cake.FS.Devfs is
       Dst : constant Cake.U64 := To_U64 (Buffer);
       N   : Cake.U64;
    begin
-      if I = 0 or else I > 7 then
+      if I = 0 or else I > 9 then
          return (Ok => False, Len => 0);
       end if;
       case Devs (I).Kind is
@@ -158,6 +162,11 @@ package body Cake.FS.Devfs is
                   end if;
                   return (Ok => True, Len => Cake.U64 (R));
                end;
+            when D_Fb =>
+               return (Ok => True,
+                       Len => Cake.Drivers.Vfb.Read_Raw (Offset, Buffer, Max));
+            when D_Tty =>
+               return (Ok => True, Len => 0);
       end case;
    end Read;
 
@@ -168,7 +177,7 @@ package body Cake.FS.Devfs is
       Src : constant Cake.U64 := To_U64 (Buffer);
       B   : Cake.U8;
    begin
-      if I = 0 or else I > 7 then
+      if I = 0 or else I > 9 then
          return (Ok => False, Len => 0);
       end if;
       case Devs (I).Kind is
@@ -203,6 +212,11 @@ package body Cake.FS.Devfs is
                end loop;
                return (Ok => True, Len => Done);
             end;
+         when D_Fb =>
+            return (Ok => True,
+                    Len => Cake.Drivers.Vfb.Write_Raw (Offset, Buffer, Len));
+         when D_Tty =>
+            return (Ok => True, Len => Len);
          when others =>
             return (Ok => True, Len => Len);
       end case;
@@ -213,7 +227,7 @@ package body Cake.FS.Devfs is
    is
       K : Natural;
    begin
-      if Node_Idx (Dir_Ino) /= 0 or else Idx >= 7 then
+      if Node_Idx (Dir_Ino) /= 0 or else Idx >= 9 then
          return False;
       end if;
       K := Idx + 1;
@@ -229,4 +243,17 @@ package body Cake.FS.Devfs is
       E.Is_Dir := False;
       return True;
    end Readdir;
+   function Tty_Ino return Inode_Id is
+   begin
+      return Mk (9);
+   end Tty_Ino;
+
+   function Is_Fb (I : Inode_Id) return Boolean is
+      K : constant Natural := Node_Idx (I);
+   begin
+      if (Cake.U64 (I) and Dev_Tag) /= Dev_Tag then
+         return False;
+      end if;
+      return K in 1 .. 9 and then Devs (K).Kind = D_Fb;
+   end Is_Fb;
 end Cake.FS.Devfs;

@@ -8,4 +8,6 @@ package Cake.FS.Devfs is
                    Buffer : System.Address; Len : Cake.U64) return Read_Result;
    function Readdir (Dir_Ino : Inode_Id; Idx : Natural;
                      E : out Dir_Entry) return Boolean;
+   function Tty_Ino return Inode_Id;
+   function Is_Fb (I : Inode_Id) return Boolean;
 end Cake.FS.Devfs;
