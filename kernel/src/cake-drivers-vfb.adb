@@ -468,4 +468,6 @@ procedure Glyph_At (Ch : Character; Gx, Gy : Cake.U64) is
       end loop;
       return N;
    end Write_Raw;
+   function Phys_Base return Cake.U64 is (Base - Cake.Direct_Map);
+   function Size return Cake.U64 is (H_V * Pitch_V);
 end Cake.Drivers.Vfb;

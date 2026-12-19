@@ -6,6 +6,8 @@ with Cake.Arch.ATA;
 with Cake.Evdev;
 with Cake.Debug;
 with Cake.Drivers.Vfb;
+with Cake.TTY;
+
 package body Cake.FS.Devfs is
    package CPU renames Cake.Arch.CPU;
 
@@ -183,8 +185,7 @@ package body Cake.FS.Devfs is
       case Devs (I).Kind is
          when D_Console =>
             for K in Cake.U64 range 0 .. Len - 1 loop
-               B := As_Byte (To_Addr (Src + K)).all;
-               CPU.Outb (16#3F8#, B);
+               Cake.TTY.Put_Byte (As_Byte (To_Addr (Src + K)).all);
             end loop;
             return (Ok => True, Len => Len);
          when D_Disk =>

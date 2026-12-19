@@ -37,7 +37,8 @@ project Cake_Kernel is
       "cake-drivers.ads",
       "cake-drivers-vfb.ads", "cake-drivers-vfb.adb",
       "cake-sync.ads", "cake-sync.adb",
-      "cake-evdev.ads", "cake-evdev.adb");
+      "cake-evdev.ads", "cake-evdev.adb",
+      "cake-tty.ads", "cake-tty.adb");
 
    package Compiler is
       for Switches ("Ada") use

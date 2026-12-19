@@ -21,6 +21,8 @@ package Cake.Drivers.Vfb is
    function Bpp return Cake.U8;
    function Row_Count return Cake.U64;
    function Col_Count return Cake.U64;
+   function Phys_Base return Cake.U64;
+   function Size return Cake.U64;
    function Read_Raw (Offset : Cake.U64; Buffer : System.Address;
                       Max : Cake.U64) return Cake.U64;
    function Write_Raw (Offset : Cake.U64; Buffer : System.Address;

@@ -16,6 +16,7 @@ with Cake.Proc;
 with Cake.Crypto;
 with Cake.Arch.VGA;
 with Cake.Arch.PS2;
+with Cake.TTY;
 
 package body Cake.Syscall is
    package CPU renames Cake.Arch.CPU;
@@ -35,6 +36,7 @@ package body Cake.Syscall is
    Pipe_Cap : constant := 8192;
 
    type Fd_Kind is (Fd_Free, Fd_Console, Fd_File, Fd_Pipe);
+   FB_Map_VA : constant Cake.U64 := 16#0000_0000_4000_0000#;
 
    type Fd_Entry is record
       Kind  : Fd_Kind;
@@ -348,22 +350,7 @@ package body Cake.Syscall is
                end if;
                case Fds (Pslot) (Fd_I).Kind is
                   when Fd_Console =>
-                                    declare
-                                       Off : Cake.U64 := 0;
-                                       P2  : Cake.U64;
-                                       Ch  : Character;
-                                    begin
-                                       while Off < F.Rdx loop
-                                          P2 := MMU.Translate (CPU.Get_Cr3, F.Rsi + Off);
-                                          exit when P2 = 0;
-                                          Ch := Character'Val
-                                            (Natural (As_Byte (To_Addr (Cake.Direct_Map + P2)).all));
-                                          Serial_Put (Ch);
-                                          Debug.Con (Ch);
-                                          Off := Off + 1;
-                                       end loop;
-                                       F.Rax := Off;
-                                    end;
+                     F.Rax := Cake.TTY.Write (F.Rsi, F.Rdx);
                   when Fd_File =>
                      declare
                         R     : Cake.FS.Read_Result;
@@ -468,6 +455,33 @@ package body Cake.Syscall is
                end if;
                F.Rax := Cake.U64 (Fd_I);
             end;
+
+         when 65 =>
+            declare
+               Fd_I : constant Integer := Integer (F.Rdi);
+               Len  : Cake.U64 := F.Rsi;
+               Off  : Cake.U64 := 0;
+            begin
+               if Fd_I < 0 or else Fd_I > 15
+                 or else Fds (Pslot) (Fd_I).Kind /= Fd_File
+                 or else not Cake.FS.Devfs.Is_Fb (Fds (Pslot) (Fd_I).Ino)
+               then
+                  F.Rax := U64'Last;
+                  return;
+               end if;
+               if Len = 0 or else Len > Cake.Drivers.Vfb.Size then
+                  Len := Cake.Drivers.Vfb.Size;
+               end if;
+               Len := (Len + Cake.Page_Size - 1) and not (Cake.Page_Size - 1);
+               while Off < Len loop
+                  MMU.Map (CPU.Get_Cr3, FB_Map_VA + Off,
+                           Cake.Drivers.Vfb.Phys_Base + Off,
+                           MMU.User_RW or MMU.F_PCD or MMU.F_PWT);
+                  Off := Off + Cake.Page_Size;
+               end loop;
+               F.Rax := FB_Map_VA;
+            end;
+            
          when 16 =>
             declare
                Fd_I : constant Integer := Integer (F.Rdi);
@@ -542,69 +556,7 @@ package body Cake.Syscall is
                   end if;
                   case Fds (Pslot) (Fd_I).Kind is
                      when Fd_Console =>
-                        declare
-                           Buf_A : constant Cake.U64 := F.Rsi;
-                           Max_L : constant Cake.U64 := F.Rdx;
-                           Count : Cake.U64 := 0;
-                           Ch    : Cake.U8;
-                           P2    : Cake.U64;
-                        begin
-                           if Raw_Mode (Pslot) then
-                              loop
-                                 exit when Cake.Arch.PS2.Pop (Ch);
-                                 Cake.Proc.Sleep_Chan (Cake.Arch.PS2.Kbd_Chan);
-                              end loop;
-                              P2 := MMU.Translate (CPU.Get_Cr3, Buf_A);
-                              if P2 /= 0 then
-                                 As_Byte (To_Addr (Cake.Direct_Map + P2)).all := Ch;
-                                 Count := 1;
-                              end if;
-                              F.Rax := Count;
-                              return;
-                           end if;
-                           loop
-                              loop
-                                 exit when Cake.Arch.PS2.Pop (Ch);
-                                 Cake.Proc.Sleep_Chan (Cake.Arch.PS2.Kbd_Chan);
-                              end loop;
-                              if Ch = 13 then
-                                 Ch := 10;
-                              end if;
-                              if Ch = 10 then
-                                 Serial_Put (ASCII.LF); Debug.Con (ASCII.LF);
-                                 P2 := MMU.Translate (CPU.Get_Cr3, Buf_A + Count);
-                                 if P2 /= 0 then
-                                    As_Byte (To_Addr (Cake.Direct_Map + P2)).all := Ch;
-                                    Count := Count + 1;
-                                 end if;
-                                 exit;
-                              elsif Ch = 4 then
-                                 if Count = 0 then
-                                    F.Rax := 0;
-                                    return;
-                                 end if;
-                              elsif Ch = 8 then
-                                 if Count > 0 then
-                                    Count := Count - 1;
-                                    if Echo_Mode (Pslot) then
-                                       Serial_Put (ASCII.BS); Debug.Con (ASCII.BS);
-                                       Serial_Put (' '); Debug.Con (' ');
-                                       Serial_Put (ASCII.BS); Debug.Con (ASCII.BS);
-                                    end if;
-                                 end if;
-                              elsif Ch >= 32 and then Ch < 127 and then Count < Max_L then
-                                 P2 := MMU.Translate (CPU.Get_Cr3, Buf_A + Count);
-                                 if P2 /= 0 then
-                                    As_Byte (To_Addr (Cake.Direct_Map + P2)).all := Ch;
-                                    Count := Count + 1;
-                                    if Echo_Mode (Pslot) then
-                                       Serial_Put (Character'Val (Natural (Ch))); Debug.Con (Character'Val (Natural (Ch)));
-                                    end if;
-                                 end if;
-                              end if;
-                           end loop;
-                           F.Rax := Count;
-                        end;
+                        F.Rax := Cake.TTY.Read (F.Rsi, F.Rdx);
                      when Fd_File =>
                         declare
                            R     : Cake.FS.Read_Result;
@@ -1413,12 +1365,10 @@ package body Cake.Syscall is
                            end;
 
                            when 42 =>
-                              Echo_Mode (Pslot) := F.Rdi /= 0;
-                              F.Rax := 0;
+                              Cake.TTY.Set_Echo (F.Rdi /= 0); F.Rax := 0;
 
                            when 43 =>
-                              Raw_Mode (Pslot) := F.Rdi /= 0;
-                              F.Rax := 0;
+                              Cake.TTY.Set_Raw (F.Rdi /= 0); F.Rax := 0;
                               
                            when 44 =>
                               Debug.Cls;
@@ -1491,7 +1441,7 @@ package body Cake.Syscall is
                end loop;
                F.Rax := Cake.U64 (C.Len);
             end;
-         when 63 =>
+         when 64 =>
             declare
                Buf_A : constant Cake.U64 := F.Rdi;
                procedure Field (Off : Cake.U64; S : String) is

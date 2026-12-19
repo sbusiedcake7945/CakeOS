@@ -11,7 +11,7 @@ struct utsname {
 
 static inline long cake_uname(struct utsname *u)
 {
-    return cake_sys3(63, (long)u, 0, 0);
+    return cake_sys3(64, (long)u, 0, 0);
 }
 
 static void putstr(const char *s) { cake_write(1, s, cake_strlen(s)); }
