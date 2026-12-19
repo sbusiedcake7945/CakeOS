@@ -36,7 +36,7 @@ minimum is 8MiB RAM and 2MiB disk
 cd cakeos && ./build.sh && ./run.sh
 ```
 
-thats it just that yeah its easy to compile it tooks around 6 seconds to compile
+thats it just that yeah its easy to compile it tooks around 9 seconds to compile
 
 # images
 ## cakefetch
