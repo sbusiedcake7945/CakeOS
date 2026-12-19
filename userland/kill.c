@@ -10,14 +10,14 @@ int main(int argc, char **argv)
     unsigned long pid = 0;
     int i;
     if (argc < 2) {
-        cake_puts("kullanim: kill <pid>\n");
+        cake_puts("usage: kill <pid>\n");
         return 1;
     }
     for (i = 0; argv[1][i]; i++) pid = pid * 10 + (argv[1][i] - '0');
     if (cake_kill(pid) < 0) {
-        cake_puts("kill: basarisiz\n");
+        cake_puts("kill: failed\n");
         return 1;
     }
-    cake_puts("olduruldu\n");
+    cake_puts("killed\n");
     return 0;
 }

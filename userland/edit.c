@@ -15,23 +15,23 @@ int main(int argc, char **argv)
     char line[256];
 
     if (argc < 2) {
-        cake_puts("kullanim: edit <dosya>\n");
+        cake_puts("usage: edit <file>\n");
         return 1;
     }
 
     cake_unlink(argv[1], cake_strlen(argv[1]));
     if (cake_create(argv[1], cake_strlen(argv[1])) < 0) {
-        cake_puts("edit: olusturulamadi\n");
+        cake_puts("edit: unable to create\n");
         return 1;
     }
 
     long fd = cake_open(argv[1], cake_strlen(argv[1]));
     if (fd < 0) {
-        cake_puts("edit: acilamadi\n");
+        cake_puts("edit: unable to open\n");
         return 1;
     }
 
-    cake_puts("satirlari gir, bitirmek icin tek basina '.'\n");
+    cake_puts("enter lines, press '.' to stop\n");
 
     for (;;) {
         long n = cake_read(0, line, 255);
@@ -42,6 +42,6 @@ int main(int argc, char **argv)
     }
 
     cake_close(fd);
-    cake_puts("kaydedildi\n");
+    cake_puts("saved\n");
     return 0;
 }

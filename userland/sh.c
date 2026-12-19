@@ -63,6 +63,7 @@ static long read_line(char *buf, long max, const char *prompt)
             }
             return nlen;
         }
+        if (c == 4) return -1;
 
         if (c == 8) {
             if (cur > 0) {
@@ -242,7 +243,7 @@ int main(void)
         if (ntok == 0) continue;
 
         if (streq(toks[0], "exit")) {
-            cake_puts("cikis\n");
+            cake_puts("bye\n");
             cake_sys3(43, 0, 0, 0);
             cake_sys3(42, 1, 0, 0);
             return 0;
@@ -250,7 +251,7 @@ int main(void)
         if (streq(toks[0], "cd")) {
             const char *t = (ntok > 1) ? toks[1] : "/";
             if (sh_chdir(t, cake_strlen(t)) < 0) {
-                cake_puts("cd: dizin yok: ");
+                cake_puts("cd: no such directory: ");
                 cake_puts(t);
                 cake_puts("\n");
             }
@@ -261,8 +262,8 @@ int main(void)
             continue;
         }
         if (streq(toks[0], "help")) {
-            cake_puts("komutlar: cd ls cat echo pwd mkdir touch rm edit cakefetch ps tick wait\n");
-            cake_puts("operatorler: | > >> < &\n");
+            cake_puts("commands: cd ls cat echo pwd mkdir touch rm edit cakefetch ps tick wait\n");
+            cake_puts("operators: | > >> < &\n");
             continue;
         }
 

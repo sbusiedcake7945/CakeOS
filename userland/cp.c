@@ -5,13 +5,13 @@ static inline long cake_create(const char *n, unsigned long l) { return cake_sys
 
 int main(int argc, char **argv)
 {
-    if (argc < 3) { cake_puts("kullanim: cp kaynak hedef\n"); return 1; }
+    if (argc < 3) { cake_puts("usage: cp source dest\n"); return 1; }
     long src = cake_open(argv[1], cake_strlen(argv[1]));
-    if (src < 0) { cake_puts("cp: acilamadi: "); cake_puts(argv[1]); cake_puts("\n"); return 1; }
+    if (src < 0) { cake_puts("cp: cannot open: "); cake_puts(argv[1]); cake_puts("\n"); return 1; }
     cake_unlink(argv[2], cake_strlen(argv[2]));
     cake_create(argv[2], cake_strlen(argv[2]));
     long dst = cake_open(argv[2], cake_strlen(argv[2]));
-    if (dst < 0) { cake_puts("cp: olusturulamadi: "); cake_puts(argv[2]); cake_puts("\n"); cake_close(src); return 1; }
+    if (dst < 0) { cake_puts("cp: cannot create: "); cake_puts(argv[2]); cake_puts("\n"); cake_close(src); return 1; }
     char buf[2048];
     long n;
     while ((n = cake_read(src, buf, 2048)) > 0) cake_write(dst, buf, n);

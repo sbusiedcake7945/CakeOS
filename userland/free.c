@@ -33,7 +33,7 @@ int main(void)
     unsigned long used, pct;
 
     if (cake_sysinfo(&si) < 0) {
-        cake_puts("free: sysinfo basarisiz\n");
+        cake_puts("free: sysinfo failed\n");
         return 1;
     }
 

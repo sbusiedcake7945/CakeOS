@@ -25,7 +25,7 @@ int main(int argc, char **argv)
     if (argc > 1 && argv[1] && argv[1][0]) {
         r = cake_lookup(argv[1], cake_strlen(argv[1]));
         if (r < 0) {
-            cake_puts("ls: bulunamadi: ");
+            cake_puts("ls: not found: ");
             cake_puts(argv[1]);
             cake_puts("\n");
             return 1;

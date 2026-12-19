@@ -14,9 +14,9 @@ static unsigned long parsenum(const char *s)
 
 int main(int argc, char **argv)
 {
-    if (argc < 4) { cake_puts("kullanim: chown <uid> <gid> <dosya>\n"); return 1; }
+    if (argc < 4) { cake_puts("usage: chown <uid> <gid> <file>\n"); return 1; }
     if (cake_chown(argv[3], cake_strlen(argv[3]), parsenum(argv[1]), parsenum(argv[2])) < 0) {
-        cake_puts("chown: basarisiz\n");
+        cake_puts("chown: failed\n");
         return 1;
     }
     return 0;

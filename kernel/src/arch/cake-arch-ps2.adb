@@ -20,6 +20,7 @@ package body Cake.Arch.PS2 is
    Head     : Natural := 0 with Volatile;
    Tail     : Natural := 0 with Volatile;
    Shift_Down : Boolean := False;
+   Ctrl_Down : Boolean := False;
    Ext : Boolean := False;
    Key_Down : array (0 .. 255) of Boolean := (others => False);
    Last_Make : array (0 .. 127) of Cake.U64 := (others => 0);
@@ -152,6 +153,10 @@ package body Cake.Arch.PS2 is
          Shift_Down := True;
       elsif Sc = 16#AA# or else Sc = 16#B6# then
          Shift_Down := False;
+      elsif Sc = 16#1D# then
+         Ctrl_Down := True;
+      elsif Sc = 16#9D# then
+         Ctrl_Down := False;
       elsif (Sc and 16#80#) /= 0 then
             Ext := False;
             Key_Down (Natural (Sc and 16#7F#)) := False;
@@ -183,27 +188,39 @@ package body Cake.Arch.PS2 is
                when others => null;
             end case;
       else
-         declare
-            Now    : constant Cake.U64 := Cake.Arch.Exceptions.Ticks;
-            Is_Rep : constant Boolean :=
-              Last_Make (Natural (Sc)) /= 0
-              and then (Now - Last_Make (Natural (Sc))) < 20;
-         begin
-            Last_Make (Natural (Sc)) := Now;
-            Key_Down (Natural (Sc)) := True;
-            if Is_Rep then
-               Cake.Evdev.Push (0, U16 (Cake.Evdev.Ev_Key), U16 (Sc), 2);
-            else
-               Cake.Evdev.Push (0, U16 (Cake.Evdev.Ev_Key), U16 (Sc), 1);
-               C := Map_Sc (Sc);
-               if C /= 0 then
-                  if Shift_Down then
-                     C := Shift_Char (C);
-                  end if;
-                  Push (C);
+         if Ctrl_Down and then Sc = 16#2E# then
+            declare
+               J : constant Cake.U64 := Cake.Proc.Fg_Job_Pid;
+            begin
+               if J /= 0 then
+                  Cake.Proc.Send_Sig (J, Cake.Proc.Sig_INT);
                end if;
-            end if;
-         end;
+            end;
+         elsif Ctrl_Down and then Sc = 16#20# then
+            Push (4);
+         else
+            declare
+               Now    : constant Cake.U64 := Cake.Arch.Exceptions.Ticks;
+               Is_Rep : constant Boolean :=
+                 Last_Make (Natural (Sc)) /= 0
+                 and then (Now - Last_Make (Natural (Sc))) < 20;
+            begin
+               Last_Make (Natural (Sc)) := Now;
+               Key_Down (Natural (Sc)) := True;
+               if Is_Rep then
+                  Cake.Evdev.Push (0, U16 (Cake.Evdev.Ev_Key), U16 (Sc), 2);
+               else
+                  Cake.Evdev.Push (0, U16 (Cake.Evdev.Ev_Key), U16 (Sc), 1);
+                  C := Map_Sc (Sc);
+                  if C /= 0 then
+                     if Shift_Down then
+                        C := Shift_Char (C);
+                     end if;
+                     Push (C);
+                  end if;
+               end if;
+            end;
+         end if;
       end if;
    end Pump;
 

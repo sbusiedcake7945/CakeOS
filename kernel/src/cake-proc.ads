@@ -2,6 +2,10 @@ with Cake.Arch.Exceptions;
 
 package Cake.Proc is
    Max_Procs : constant := 64;
+   Sig_HUP  : constant Cake.U32 := 1;
+   Sig_INT  : constant Cake.U32 := 2;
+   Sig_KILL : constant Cake.U32 := 9;
+   Sig_Fatal : constant Cake.U32 := 16#0000_0206#;
    subtype Proc_Name is String (1 .. 16);
 
    type Proc_State is (P_Free, P_Run, P_Ready, P_Block, P_Zombie);
@@ -23,6 +27,9 @@ package Cake.Proc is
       Name        : Proc_Name;
       Uid         : Cake.U32;
       Gid         : Cake.U32;
+      Sig_Pending : Cake.U32;
+      Sig_Blocked : Cake.U32;
+      Fg_Pid      : Cake.U64;
    end record;
 
    procedure Init;
@@ -56,4 +63,10 @@ package Cake.Proc is
    procedure Set_Creds (Idx : Integer; U, G : Cake.U32);
    function Current_Uid return Cake.U32;
    function Current_Gid return Cake.U32;
+   procedure Set_Fg_Job (Pid : Cake.U64);
+   function Fg_Job_Pid return Cake.U64;
+   procedure Send_Sig (Pid : Cake.U64; Sig : Cake.U32);
+   procedure Set_Fg (Idx : Integer; Pid : Cake.U64);
+   function  Fg_Pid_Of (Idx : Integer) return Cake.U64;
+   procedure Deliver (Idx : Integer);
 end Cake.Proc;

@@ -31,7 +31,7 @@ int main(int argc, char **argv)
     int closeit = 0;
     if (fn) {
         fd = cake_open(fn, cake_strlen(fn));
-        if (fd < 0) { cake_puts("head: acilamadi: "); cake_puts(fn); cake_puts("\n"); return 1; }
+        if (fd < 0) { cake_puts("head: cannot open: "); cake_puts(fn); cake_puts("\n"); return 1; }
         closeit = 1;
     }
 

@@ -34,6 +34,7 @@ package body Cake.Proc is
    Cur      : Integer := -1;
    Next_Pid : Cake.U64 := 1;
    Started  : Boolean := False;
+   Fg_Job : Cake.U64 := 0;
    
    procedure Clear (I : Integer) is
    begin
@@ -49,6 +50,9 @@ package body Cake.Proc is
       Table (I).Wake_Tick := 0;
       Table (I).Wait_Chan := 0;
       Table (I).Woken := False;
+      Table (I).Sig_Pending := 0;
+      Table (I).Sig_Blocked := 0;
+      Table (I).Fg_Pid := 0;
       Table (I).Name := (others => ' ');
       Table (I).Uid := 0;
       Table (I).Gid := 0;
@@ -65,6 +69,7 @@ package body Cake.Proc is
          Stacks (I) := 0;
       end loop;
       Cur := -1;
+      Fg_Job := 0;
       Next_Pid := 1;
       F := Physical.Alloc (Stack_Order);
       if F /= Physical.No_Frame then
@@ -164,6 +169,9 @@ package body Cake.Proc is
    procedure Finish (Pid : Cake.U64; Code : Cake.U64) is
       I : constant Integer := Find (Pid);
    begin
+      if Fg_Job = Pid then
+         Fg_Job := 0;
+      end if;
       if I >= 0 then
          Table (I).St := P_Zombie;
          Table (I).Exit_Code := Code;
@@ -198,6 +206,7 @@ package body Cake.Proc is
       State := Cake.U32 (Proc_State'Pos (Table (Idx).St));
       return True;
    end Slot_Info;
+   
    procedure Prepare_User (Idx : Integer;
                            Cr3, Eip, User_Sp, Argc, Argv : Cake.U64)
    is
@@ -264,6 +273,7 @@ package body Cake.Proc is
       then
          Table (I).Wait_Pid := 0;
          Table (I).St := P_Ready;
+         Table (I).Fg_Pid := 0;
       end if;
    end Wake_Parent;
 
@@ -278,8 +288,14 @@ package body Cake.Proc is
          return SP;
       end if;
 
+      Deliver (C);
+
       for I in 0 .. Max_Procs - 1 loop
-         if Table (I).St = P_Block and then Table (I).Wake_Tick /= 0
+         if Table (I).St = P_Block and then
+            (Table (I).Sig_Pending and Sig_Fatal) /= 0
+         then
+            Deliver (I);
+         elsif Table (I).St = P_Block and then Table (I).Wake_Tick /= 0
            and then Cake.Arch.Exceptions.Ticks >= Table (I).Wake_Tick
          then
             Table (I).Wake_Tick := 0;
@@ -319,6 +335,7 @@ package body Cake.Proc is
          else
             return SP;
          end if;
+         Deliver (C);
       end if;
 
       Table (N).St := P_Run;
@@ -389,6 +406,7 @@ package body Cake.Proc is
       end if;
       return (others => ' ');
    end Name_Of;
+   
    procedure Set_Creds (Idx : Integer; U, G : Cake.U32) is
    begin
       if Idx in 0 .. Max_Procs - 1 then
@@ -437,4 +455,49 @@ package body Cake.Proc is
          end if;
       end loop;
    end Wake_Chan;
+
+   procedure Send_Sig (Pid : Cake.U64; Sig : Cake.U32) is
+      Idx : constant Integer := Find (Pid);
+   begin
+      if Idx < 0 then
+         return;
+      end if;
+      Table (Idx).Sig_Pending :=
+        Table (Idx).Sig_Pending or Shift_Left (Cake.U32 (1), Natural (Sig));
+   end Send_Sig;
+
+   procedure Set_Fg (Idx : Integer; Pid : Cake.U64) is
+   begin
+      if Idx >= 0 and then Idx < Max_Procs then
+         Table (Idx).Fg_Pid := Pid;
+      end if;
+   end Set_Fg;
+
+   function Fg_Pid_Of (Idx : Integer) return Cake.U64 is
+   begin
+      if Idx < 0 or else Idx >= Max_Procs then
+         return 0;
+      end if;
+      return Table (Idx).Fg_Pid;
+   end Fg_Pid_Of;
+
+   procedure Deliver (Idx : Integer) is
+      A : Cake.U32;
+   begin
+      if Idx < 0 or else Idx >= Max_Procs then
+         return;
+      end if;
+      A := Table (Idx).Sig_Pending and not Table (Idx).Sig_Blocked;
+      if (A and Sig_Fatal) /= 0 then
+         Table (Idx).Sig_Pending := 0;
+         Finish (Table (Idx).Pid, 130);
+         Wake_Parent (Table (Idx).Pid);
+      end if;
+   end Deliver;
+   procedure Set_Fg_Job (Pid : Cake.U64) is
+   begin
+      Fg_Job := Pid;
+   end Set_Fg_Job;
+
+   function Fg_Job_Pid return Cake.U64 is (Fg_Job);
 end Cake.Proc;

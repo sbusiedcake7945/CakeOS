@@ -14,9 +14,9 @@ static unsigned long parseoct(const char *s)
 
 int main(int argc, char **argv)
 {
-    if (argc < 3) { cake_puts("kullanim: chmod <oktal> <dosya>\n"); return 1; }
+    if (argc < 3) { cake_puts("usage: chmod <octal> <file>\n"); return 1; }
     if (cake_chmod(argv[2], cake_strlen(argv[2]), parseoct(argv[1])) < 0) {
-        cake_puts("chmod: basarisiz\n");
+        cake_puts("chmod: failed\n");
         return 1;
     }
     return 0;

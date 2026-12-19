@@ -17,7 +17,7 @@ int main(int argc, char **argv)
     if (argc >= 2) {
         fn = argv[1];
         fd = cake_open(fn, cake_strlen(fn));
-        if (fd < 0) { cake_puts("wc: acilamadi: "); cake_puts(fn); cake_puts("\n"); return 1; }
+        if (fd < 0) { cake_puts("uptime: cannot open: "); cake_puts(fn); cake_puts("\n"); return 1; }
         closeit = 1;
     }
     char buf[2048];

@@ -250,5 +250,7 @@ int main(void)
             run_service(trim(f[0]), 0);
         }
     }
-    return 0;
+    for (;;) {
+        run_one((char *)login_path);
+    }
 }

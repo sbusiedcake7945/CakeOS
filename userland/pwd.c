@@ -4,7 +4,7 @@ int main(void)
 {
     char buf[256];
     if (cake_getcwd(buf, sizeof(buf)) < 0) {
-        cake_puts("pwd: hata\n");
+        cake_puts("pwd: error\n");
         return 1;
     }
     cake_puts(buf);

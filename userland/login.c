@@ -123,7 +123,7 @@ int main(void)
                 while (pn > 0 && (pinput[pn-1] == '\n' || pinput[pn-1] == '\r')) pn--;
                 pinput[pn] = 0;
                 if (cake_pw_verify(pinput, hashbuf) != 1) {
-                    cake_puts("Sifre yanlis\n");
+                    cake_puts("wrong password\n");
                     continue;
                 }
             }
@@ -137,10 +137,10 @@ int main(void)
             argv[0] = shellp;
             argv[1] = 0;
             cake_exec(shellp, str_len(shellp), argv);
-            cake_puts("oturum kapandi\n");
+            cake_puts("session closed\n");
             return 0;
         } else {
-            cake_puts("Kullanici bulunamadi: ");
+            cake_puts("no such user: ");
             cake_puts(name);
             cake_puts("\n");
         }

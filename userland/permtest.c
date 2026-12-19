@@ -22,10 +22,10 @@ static void put_dec(unsigned long v)
 
 int main(int argc, char **argv)
 {
-    if (argc < 3) { cake_puts("kullanim: permtest <uid> <dosya>\n"); return 1; }
+    if (argc < 3) { cake_puts("usage: permtest <uid> <file>\n"); return 1; }
     unsigned long uid = parsenum(argv[1]);
-    if (cake_setgid((long)uid) < 0) { cake_puts("setgid basarisiz\n"); return 1; }
-    if (cake_setuid((long)uid) < 0) { cake_puts("setuid basarisiz\n"); return 1; }
+    if (cake_setgid((long)uid) < 0) { cake_puts("setgid failed\n"); return 1; }
+    if (cake_setuid((long)uid) < 0) { cake_puts("setuid failed\n"); return 1; }
     cake_puts("uid=");
     put_dec((unsigned long)cake_getuid());
     cake_puts(" -> ");

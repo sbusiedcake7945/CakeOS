@@ -797,6 +797,7 @@ package body Cake.Syscall is
                               F.Rax := Child_Pid;
                            else
                               Cake.Proc.Set_Wait (Cur_Idx, Child_Pid);
+                              Cake.Proc.Set_Fg_Job (Child_Pid);
                               Cake.Proc.Set_State (Cur_Idx, Cake.Proc.P_Block);
                               F.Rax := 0;
                            end if;

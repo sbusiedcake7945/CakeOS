@@ -27,6 +27,6 @@ int main(int argc, char **argv)
         cake_puts("\n");
         cake_sleep(100);
     }
-    cake_puts("tick bitti\n");
+    cake_puts("tick done\n");
     return 0;
 }
