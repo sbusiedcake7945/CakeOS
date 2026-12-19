@@ -15,7 +15,7 @@ we don't call it **kernel panic** actually we call it **exception**
 Q: what is **exception**?
 A: **exception** is CakeOS version of **kernel panic**.
 Q: how can I know when I got **exception**?
-A: your screen turns red and it says `exception` it means theres an error.
+A: everything stucks and at the last line types `exception` it means theres an error.
 
 ## recommended specs
 
@@ -23,9 +23,7 @@ I recommend 512MiB RAM, 8MiB disk and thats it
 
 ## minimum specs
 
-minimum is 12MiB RAM and 8MiB disk
-
-it only runs on 8MiB disk thats the requirement I didnt test it on lower or higher disk spaces
+minimum is 8MiB RAM and 2MiB disk
 
 # how to compile it
 

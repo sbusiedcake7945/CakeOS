@@ -230,6 +230,8 @@ int main(void)
         pr[pj++] = ' '; pr[pj++] = '%'; pr[pj++] = ' '; pr[pj] = 0;
         long n = read_line(line, 255, pr);
         if (n < 0) break;
+        cake_sys3(43, 0, 0, 0);
+        cake_sys3(42, 1, 0, 0);
         if (n == 0) continue;
         line[n] = 0;
         trim(line);

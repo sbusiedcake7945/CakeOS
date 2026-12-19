@@ -9,7 +9,7 @@ static inline long cake_setecho(long on) { return cake_sys3(42, on, 0, 0); }
 static long str_len(const char *s) { long n = 0; while (s[n]) n++; return n; }
 static void copy_str(char *d, const char *s) { long i = 0; while (s[i]) { d[i] = s[i]; i++; } d[i] = 0; }
 static long parse_num(const char *s) { long v = 0; while (*s >= '0' && *s <= '9') { v = v * 10 + (*s - '0'); s++; } return v; }
-
+static inline long cake_setraw(long on) { return cake_sys3(43, on, 0, 0); }
 static void put_dec(unsigned long v)
 {
     char b[24];
@@ -103,6 +103,8 @@ static void find_shadow(const char *name, long namelen)
 int main(void)
 {
     char name[64];
+    cake_setraw(0);
+    cake_setecho(1);
     for (;;) {
         cake_puts("cakeOS login: ");
         long n = cake_read(0, name, 63);

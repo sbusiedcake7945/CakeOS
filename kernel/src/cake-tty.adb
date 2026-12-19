@@ -42,65 +42,84 @@ package body Cake.TTY is
       Put (Character'Val (Natural (B)));
    end Put_Byte;
 
+Owner : Cake.U64 := 0;
+   Own_Chan : constant Cake.U64 := 16#7777_0001#;
+
    function Read (User_VA : Cake.U64; Max : Cake.U64) return Cake.U64 is
       Count : Cake.U64 := 0;
       Ch    : Cake.U8;
       P2    : Cake.U64;
+      Res   : Cake.U64 := 0;
    begin
+      while Owner /= 0 and then Owner /= Cake.Proc.Current_Pid loop
+         Cake.Proc.Sleep_Chan (Own_Chan);
+      end loop;
+      Owner := Cake.Proc.Current_Pid;
       if Max = 0 then
-         return 0;
-      end if;
-      if Raw then
+         Res := 0;
+      elsif Raw then
          loop
             exit when PS2.Pop (Ch);
             Cake.Proc.Sleep_Chan (PS2.Kbd_Chan);
          end loop;
          P2 := MMU.Translate (CPU.Get_Cr3, User_VA);
          if P2 = 0 then
-            return 0;
-         end if;
-         Store (P2, Ch);
-         return 1;
-      end if;
-      loop
-         loop
-            exit when PS2.Pop (Ch);
-            Cake.Proc.Sleep_Chan (PS2.Kbd_Chan);
-         end loop;
-         if Ch = 13 then
-            Ch := 10;
-         end if;
-         if Ch = 10 then
-            Put (ASCII.LF);
-            P2 := MMU.Translate (CPU.Get_Cr3, User_VA + Count);
-            exit when P2 = 0;
+            Res := 0;
+         else
             Store (P2, Ch);
-            Count := Count + 1;
-            exit;
-         elsif Ch = 4 then
-            if Count = 0 then
-               return 0;
+            Res := 1;
+         end if;
+      else
+         loop
+            loop
+               exit when PS2.Pop (Ch);
+               Cake.Proc.Sleep_Chan (PS2.Kbd_Chan);
+            end loop;
+            if Ch = 13 then
+               Ch := 10;
             end if;
-         elsif Ch = 8 then
-            if Count > 0 then
-               Count := Count - 1;
+            if Ch = 10 then
+               Put (ASCII.LF);
+               P2 := MMU.Translate (CPU.Get_Cr3, User_VA + Count);
+               if P2 = 0 then
+                  Res := Count;
+                  exit;
+               end if;
+               Store (P2, Ch);
+               Count := Count + 1;
+               Res := Count;
+               exit;
+            elsif Ch = 4 then
+               if Count = 0 then
+                  Res := 0;
+                  exit;
+               end if;
+            elsif Ch = 8 then
+               if Count > 0 then
+                  Count := Count - 1;
+                  if Echo then
+                     Put (ASCII.BS);
+                     Put (' ');
+                     Put (ASCII.BS);
+                  end if;
+               end if;
+            elsif Ch >= 32 and then Ch < 127 and then Count < Max then
+               P2 := MMU.Translate (CPU.Get_Cr3, User_VA + Count);
+               if P2 = 0 then
+                  Res := Count;
+                  exit;
+               end if;
+               Store (P2, Ch);
+               Count := Count + 1;
                if Echo then
-                  Put (ASCII.BS);
-                  Put (' ');
-                  Put (ASCII.BS);
+                  Put_Byte (Ch);
                end if;
             end if;
-         elsif Ch >= 32 and then Ch < 127 and then Count < Max then
-            P2 := MMU.Translate (CPU.Get_Cr3, User_VA + Count);
-            exit when P2 = 0;
-            Store (P2, Ch);
-            Count := Count + 1;
-            if Echo then
-               Put_Byte (Ch);
-            end if;
-         end if;
-      end loop;
-      return Count;
+         end loop;
+      end if;
+      Owner := 0;
+      Cake.Proc.Wake_Chan (Own_Chan);
+      return Res;
    end Read;
 
    function Write (User_VA : Cake.U64; Len : Cake.U64) return Cake.U64 is

@@ -251,6 +251,8 @@ int main(void)
         }
     }
     for (;;) {
-        run_one((char *)login_path);
+        if (run_one((char *)login_path) != 0) {
+            cake_sys3(27, 100, 0, 0);
+        }
     }
 }

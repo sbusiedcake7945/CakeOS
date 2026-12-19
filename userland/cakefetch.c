@@ -121,12 +121,12 @@ int main(void)
     put_dec(secs % 60); cake_puts(" secs\n");
     cake_puts("Shell    -> sh\n");
     cake_puts("Editor   -> edit\n");
-    cake_puts("Terminal -> serial (COM1)\n");
+    cake_puts("Terminal -> /dev/tty\n");
     cake_puts("CPU      -> ");
     if (si.brand[0]) cake_puts(si.brand);
     else cake_puts(si.vendor);
     cake_puts("\n");
-    cake_puts("GPU      -> VGA (QEMU std)\n");
+    cake_puts("GPU      -> QEMU Virtual GPU\n");
     used = si.total - si.freeram;
     pct = si.total ? (used * 100) / si.total : 0;
     cake_puts("Memory   -> "); put_mb(used); cake_puts(" / "); put_mb(si.total);
